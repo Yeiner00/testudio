@@ -3,8 +3,10 @@ package com.example.domain
 import com.example.data.model.MatchingPair
 import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
+import com.example.data.model.StudyQuestion
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import java.text.Normalizer
 
 data class ParsedQuestion(
     val type: QuestionType,
@@ -29,6 +31,7 @@ object JsonDeckImporter {
         Any::class.java
     )
     private val mapAdapter = moshi.adapter<Map<String, Any?>>(mapType)
+    private val prettyMapAdapter = mapAdapter.indent("  ")
 
     fun parseDeck(rawJson: String): Result<ParsedDeck> = runCatching {
         val trimmed = rawJson.trim()
@@ -86,6 +89,64 @@ object JsonDeckImporter {
         return mapAdapter.toJson(map)
     }
 
+    fun exportDeckToJson(
+        title: String,
+        description: String,
+        questions: List<StudyQuestion>
+    ): String {
+        val exportedQuestions = questions.map { question ->
+            linkedMapOf<String, Any>(
+                "type" to question.type.storageKey,
+                "prompt" to question.prompt
+            ).apply {
+                when (val payload = question.payload) {
+                    is QuestionPayload.SingleChoice -> {
+                        put("options", payload.options)
+                        put("correctIndex", payload.correctIndex)
+                    }
+                    is QuestionPayload.MultipleChoice -> {
+                        put("options", payload.options)
+                        put("correctIndices", payload.correctIndices)
+                    }
+                    is QuestionPayload.TrueFalse -> {
+                        put("correctAnswer", payload.correctAnswer)
+                    }
+                    is QuestionPayload.Matching -> {
+                        put(
+                            "pairs",
+                            payload.pairs.map { pair ->
+                                linkedMapOf("left" to pair.left, "right" to pair.right)
+                            }
+                        )
+                    }
+                }
+                if (question.explanation.isNotBlank()) {
+                    put("explanation", question.explanation)
+                }
+            }
+        }
+
+        val root = linkedMapOf<String, Any>(
+            "title" to title
+        ).apply {
+            if (description.isNotBlank()) {
+                put("description", description)
+            }
+            put("questions", exportedQuestions)
+        }
+        return prettyMapAdapter.toJson(root)
+    }
+
+    fun buildSuggestedFileName(title: String): String {
+        val normalized = Normalizer.normalize(title, Normalizer.Form.NFD)
+            .replace("\\p{Mn}+".toRegex(), "")
+            .lowercase()
+            .replace("[^a-z0-9]+".toRegex(), "_")
+            .trim('_')
+        val base = normalized.ifBlank { "mazo" }.take(48)
+        return "$base.json"
+    }
+
     fun deserializePayload(type: QuestionType, payloadJson: String): QuestionPayload {
         val map = mapAdapter.fromJson(payloadJson) ?: emptyMap()
         return when (type) {
@@ -120,6 +181,22 @@ object JsonDeckImporter {
                 QuestionPayload.Matching(pairs)
             }
         }
+    }
+
+    fun extractPayloadReadableText(payloadJson: String): String {
+        if (payloadJson.isBlank() || payloadJson == "{}") return ""
+        val map = runCatching { mapAdapter.fromJson(payloadJson) }.getOrNull() ?: return ""
+        val parts = mutableListOf<String>()
+        (map["options"] as? List<*>)?.forEach { item ->
+            item?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        }
+        (map["pairs"] as? List<*>)?.forEach { entry ->
+            @Suppress("UNCHECKED_CAST")
+            val pairMap = entry as? Map<String, Any?> ?: return@forEach
+            pairMap["left"]?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+            pairMap["right"]?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        }
+        return parts.joinToString(" ")
     }
 
     private fun parseQuestion(qMap: Map<String, Any?>, number: Int): ParsedQuestion {

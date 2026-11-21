@@ -86,3 +86,10 @@ data class DeckWithStats(
     val effectiveQuestionLimit: Int
         get() = if (activeQuestions > 0) minOf(questionLimit, activeQuestions) else minOf(questionLimit, totalQuestions)
 }
+
+data class DeckQuestionSearchRow(
+    val deckId: Long,
+    val prompt: String,
+    val payloadJson: String,
+    val explanation: String
+)

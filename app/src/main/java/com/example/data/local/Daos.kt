@@ -66,6 +66,9 @@ interface DeckDao {
     @Query("UPDATE decks SET questionLimit = :limit WHERE id = :deckId")
     suspend fun updateQuestionLimit(deckId: Long, limit: Int)
 
+    @Query("SELECT deckId, prompt, payloadJson, explanation FROM questions")
+    fun observeAllQuestionSearchRows(): Flow<List<DeckQuestionSearchRow>>
+
     @Query("DELETE FROM decks WHERE id = :deckId")
     suspend fun deleteDeckById(deckId: Long)
 }

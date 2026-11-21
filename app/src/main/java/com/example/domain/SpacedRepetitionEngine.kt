@@ -61,33 +61,43 @@ object SpacedRepetitionEngine {
 
     /**
      * Selects up to [limit] questions randomly while prioritizing:
-     * 1. Previously failed questions needing reinforcement
+     * 1. Previously failed questions needing reinforcement (due first, then remaining failed)
      * 2. Unseen questions (0 attempts)
      * 3. Previously passed questions that are due again
+     * 4. Remaining active questions still in cooldown (to guarantee full quiz length when due < limit)
      */
     fun selectSmartQuestionsForQuiz(
         candidates: List<QuestionEntity>,
         limit: Int,
+        nowMillis: Long = System.currentTimeMillis(),
         random: Random = Random.Default
     ): List<QuestionEntity> {
         if (candidates.isEmpty() || limit <= 0) return emptyList()
 
-        val failedTier = mutableListOf<QuestionEntity>()
+        val failedDueTier = mutableListOf<QuestionEntity>()
         val unseenTier = mutableListOf<QuestionEntity>()
-        val reviewTier = mutableListOf<QuestionEntity>()
+        val dueReviewTier = mutableListOf<QuestionEntity>()
+        val failedCooldownTier = mutableListOf<QuestionEntity>()
+        val cooldownTier = mutableListOf<QuestionEntity>()
 
         for (q in candidates) {
+            val isFailed = q.lastResultCorrect == false || (q.lapses > 0 && q.repetitions == 0)
+            val isDue = q.nextReviewAt <= nowMillis
             when {
-                q.lastResultCorrect == false || (q.lapses > 0 && q.repetitions == 0) -> failedTier += q
+                isFailed && isDue -> failedDueTier += q
                 q.totalAttempts == 0 -> unseenTier += q
-                else -> reviewTier += q
+                isDue -> dueReviewTier += q
+                isFailed -> failedCooldownTier += q
+                else -> cooldownTier += q
             }
         }
 
-        val ordered = buildList {
-            addAll(failedTier.shuffled(random))
+        val ordered = buildList(candidates.size) {
+            addAll(failedDueTier.shuffled(random))
             addAll(unseenTier.shuffled(random))
-            addAll(reviewTier.shuffled(random))
+            addAll(dueReviewTier.shuffled(random))
+            addAll(failedCooldownTier.shuffled(random))
+            addAll(cooldownTier.shuffled(random))
         }
         return ordered.take(limit)
     }

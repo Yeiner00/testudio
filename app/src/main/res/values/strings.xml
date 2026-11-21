@@ -3,6 +3,11 @@
 
     <!-- Library / Main Screen -->
     <string name="library_title">Testudio</string>
+    <string name="search_decks_placeholder">Buscar por título o contenido</string>
+    <string name="search_clear_description">Limpiar búsqueda</string>
+    <string name="empty_search_title">Sin coincidencias</string>
+    <string name="empty_search_subtitle">No hay mazos ni preguntas que coincidan con "%1$s".</string>
+    <string name="action_clear_search">Limpiar búsqueda</string>
     <string name="action_json_guide">Guía JSON</string>
     <string name="action_import_json">Importar JSON</string>
     <string name="empty_library_title">Sin mazos todavía</string>
@@ -10,7 +15,10 @@
     <string name="menu_question_count">Preguntas: %1$d</string>
     <string name="menu_edit_deck">Editar</string>
     <string name="menu_deck_details">Detalles</string>
+    <string name="menu_export_json">Exportar JSON</string>
     <string name="menu_delete_deck">Eliminar</string>
+    <string name="export_json_success">Mazo exportado correctamente</string>
+    <string name="export_json_error">No se pudo exportar el archivo JSON</string>
     <string name="question_count_dialog_title">Preguntas por test</string>
     <string name="question_count_dialog_subtitle">Elige cuántas preguntas saldrán en cada intento. Se priorizan las falladas y las aún no vistas.</string>
     <string name="question_count_option">%1$d preguntas</string>

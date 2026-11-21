@@ -5,33 +5,39 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DeckWithStats
 import com.example.data.model.DeckLaunchResult
+import com.example.data.repository.ExportedDeckFile
 import com.example.data.repository.QuizRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @Immutable
 data class LibraryUiState(
     val isLoading: Boolean = true,
+    val searchQuery: String = "",
     val decks: List<DeckWithStats> = emptyList(),
     val hasMoreDecks: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isImporting: Boolean = false,
     val importError: String? = null,
     val snackbarMessage: String? = null,
-    val pendingCooldownLaunch: DeckLaunchResult.InCooldown? = null
+    val pendingCooldownLaunch: DeckLaunchResult.InCooldown? = null,
+    val pendingExport: ExportedDeckFile? = null
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class LibraryViewModel(
     private val repository: QuizRepository
 ) : ViewModel() {
@@ -41,58 +47,94 @@ class LibraryViewModel(
     }
 
     private val refreshTick = MutableStateFlow(System.currentTimeMillis())
+    private val searchQuery = MutableStateFlow("")
     private val loadedDeckLimit = MutableStateFlow(DECK_PAGE_SIZE)
     private val isLoadingMore = MutableStateFlow(false)
     private val isImporting = MutableStateFlow(false)
     private val importError = MutableStateFlow<String?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
     private val pendingCooldownLaunch = MutableStateFlow<DeckLaunchResult.InCooldown?>(null)
+    private val pendingExport = MutableStateFlow<ExportedDeckFile?>(null)
 
     private val seededSignal = repository.isSeeded
         .filter { it }
         .distinctUntilChanged()
 
-    private val pagedDecksFlow = combine(seededSignal, refreshTick, loadedDeckLimit) { _, now, limit ->
-        now to limit
-    }.flatMapLatest { (now, limit) ->
-        repository.observeDecksWithStatsPaged(nowMillis = now, limit = limit)
-    }
+    private val debouncedQuery = searchQuery
+        .map { it.trim() }
+        .distinctUntilChanged()
+        .debounce { query -> if (query.isEmpty()) 0L else 150L }
+        .distinctUntilChanged()
 
-    private val decksCountFlow = seededSignal.flatMapLatest {
-        repository.observeDecksCount()
+    private val decksSnapshotFlow = combine(
+        seededSignal,
+        refreshTick,
+        loadedDeckLimit,
+        debouncedQuery
+    ) { _, now, limit, query ->
+        Triple(now, limit, query)
+    }.flatMapLatest { (now, limit, query) ->
+        if (query.isBlank()) {
+            combine(
+                repository.observeDecksWithStatsPaged(nowMillis = now, limit = limit),
+                repository.observeDecksCount()
+            ) { decks, totalCount ->
+                DecksSnapshot(
+                    decks = decks,
+                    hasMoreDecks = decks.size < totalCount
+                )
+            }
+        } else {
+            repository.observeFilteredDecksWithStats(nowMillis = now, query = query)
+                .map { filteredDecks ->
+                    val sliced = filteredDecks.take(limit)
+                    DecksSnapshot(
+                        decks = sliced,
+                        hasMoreDecks = sliced.size < filteredDecks.size
+                    )
+                }
+        }
     }
 
     private val decksMetaFlow = combine(
-        pagedDecksFlow,
-        decksCountFlow,
+        decksSnapshotFlow,
         isLoadingMore
-    ) { decks, totalCount, loadingMore ->
+    ) { snapshot, loadingMore ->
         if (loadingMore) {
             isLoadingMore.value = false
         }
-        DecksSnapshot(
-            decks = decks,
-            hasMoreDecks = decks.size < totalCount,
-            isLoadingMore = loadingMore && decks.size < totalCount
+        snapshot.copy(
+            isLoadingMore = loadingMore && snapshot.hasMoreDecks
         )
     }
 
-    val uiState: StateFlow<LibraryUiState> = combine(
+    private val baseUiFlow = combine(
         decksMetaFlow,
+        searchQuery,
         isImporting,
         importError,
-        snackbarMessage,
-        pendingCooldownLaunch
-    ) { snapshot, importing, error, message, cooldown ->
+        snackbarMessage
+    ) { snapshot, query, importing, error, message ->
         LibraryUiState(
             isLoading = false,
+            searchQuery = query,
             decks = snapshot.decks,
             hasMoreDecks = snapshot.hasMoreDecks,
             isLoadingMore = snapshot.isLoadingMore,
             isImporting = importing,
             importError = error,
-            snackbarMessage = message,
-            pendingCooldownLaunch = cooldown
+            snackbarMessage = message
+        )
+    }
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        baseUiFlow,
+        pendingCooldownLaunch,
+        pendingExport
+    ) { base, cooldown, exportFile ->
+        base.copy(
+            pendingCooldownLaunch = cooldown,
+            pendingExport = exportFile
         )
     }
         .flowOn(Dispatchers.Default)
@@ -106,6 +148,18 @@ class LibraryViewModel(
         refreshTick.value = System.currentTimeMillis()
     }
 
+    fun onSearchQueryChange(newQuery: String) {
+        if (searchQuery.value == newQuery) return
+        searchQuery.value = newQuery
+        if (loadedDeckLimit.value != DECK_PAGE_SIZE) {
+            loadedDeckLimit.value = DECK_PAGE_SIZE
+        }
+    }
+
+    fun clearSearchQuery() {
+        onSearchQueryChange("")
+    }
+
     fun loadMoreDecks() {
         val current = uiState.value
         if (!current.hasMoreDecks || isLoadingMore.value) return
@@ -116,7 +170,7 @@ class LibraryViewModel(
     private data class DecksSnapshot(
         val decks: List<DeckWithStats>,
         val hasMoreDecks: Boolean,
-        val isLoadingMore: Boolean
+        val isLoadingMore: Boolean = false
     )
 
     fun clearImportError() {
@@ -186,5 +240,22 @@ class LibraryViewModel(
             repository.deleteDeck(deckId)
             refreshNow()
         }
+    }
+
+    fun requestExportDeck(deckId: Long) {
+        viewModelScope.launch {
+            repository.exportDeckToJson(deckId).fold(
+                onSuccess = { exported ->
+                    pendingExport.value = exported
+                },
+                onFailure = { error ->
+                    snackbarMessage.value = error.message ?: "No se pudo exportar el mazo"
+                }
+            )
+        }
+    }
+
+    fun consumePendingExport() {
+        pendingExport.value = null
     }
 }

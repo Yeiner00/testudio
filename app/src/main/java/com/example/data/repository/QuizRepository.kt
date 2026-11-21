@@ -12,6 +12,7 @@ import com.example.data.local.StudySessionEntity
 import com.example.data.model.DeckLaunchResult
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
+import com.example.domain.DeckSearchEngine
 import com.example.domain.JsonDeckImporter
 import com.example.domain.SpacedRepetitionEngine
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,12 @@ data class DeckDetails(
     val mostFailedQuestions: List<StudyQuestion>
 )
 
+@Immutable
+data class ExportedDeckFile(
+    val fileName: String,
+    val jsonContent: String
+)
+
 class QuizRepository(
     private val deckDao: DeckDao,
     private val questionDao: QuestionDao,
@@ -53,6 +60,29 @@ class QuizRepository(
 
     fun observeDecksWithStats(nowMillis: Long = System.currentTimeMillis()): Flow<List<DeckWithStats>> =
         deckDao.observeDecksWithStats(nowMillis)
+
+    fun observeFilteredDecksWithStats(
+        nowMillis: Long = System.currentTimeMillis(),
+        query: String
+    ): Flow<List<DeckWithStats>> = combine(
+        deckDao.observeDecksWithStats(nowMillis),
+        deckDao.observeAllQuestionSearchRows()
+    ) { decks, questionRows ->
+        val tokens = DeckSearchEngine.tokenize(query)
+        if (tokens.isEmpty()) {
+            decks
+        } else {
+            val rowsByDeck = questionRows.groupBy { it.deckId }
+            decks.filter { deck ->
+                DeckSearchEngine.matchesDeck(
+                    title = deck.title,
+                    description = deck.description,
+                    questions = rowsByDeck[deck.id].orEmpty(),
+                    normalizedTokens = tokens
+                )
+            }
+        }
+    }.flowOn(Dispatchers.Default)
 
     fun observeDeck(deckId: Long): Flow<DeckEntity?> =
         deckDao.observeDeck(deckId)
@@ -151,11 +181,19 @@ class QuizRepository(
             }
             val dueQuestions = activeQuestions.filter { it.nextReviewAt <= nowMillis }
             if (dueQuestions.isNotEmpty()) {
-                val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(dueQuestions, limit)
+                val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(
+                    candidates = activeQuestions,
+                    limit = limit,
+                    nowMillis = nowMillis
+                )
                 return@withContext DeckLaunchResult.Ready(selected.map { it.id })
             }
             val earliestNext = activeQuestions.minOf { it.nextReviewAt }
-            val fallbackSelected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(activeQuestions, limit)
+            val fallbackSelected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(
+                candidates = activeQuestions,
+                limit = limit,
+                nowMillis = nowMillis
+            )
             DeckLaunchResult.InCooldown(
                 deckId = deckId,
                 activeQuestionIds = fallbackSelected.map { it.id },
@@ -170,6 +208,27 @@ class QuizRepository(
 
     suspend fun getDeckTitle(deckId: Long): String = withContext(Dispatchers.IO) {
         deckDao.getDeckById(deckId)?.title.orEmpty()
+    }
+
+    suspend fun exportDeckToJson(deckId: Long): Result<ExportedDeckFile> = runCatching {
+        val (deck, entities) = withContext(Dispatchers.IO) {
+            val d = deckDao.getDeckById(deckId)
+                ?: throw IllegalStateException("No se encontró el mazo.")
+            val q = questionDao.getQuestionsForDeck(deckId)
+            d to q
+        }
+        withContext(Dispatchers.Default) {
+            val domainQuestions = entities.map { it.toDomain() }
+            val json = JsonDeckImporter.exportDeckToJson(
+                title = deck.title,
+                description = deck.description,
+                questions = domainQuestions
+            )
+            ExportedDeckFile(
+                fileName = JsonDeckImporter.buildSuggestedFileName(deck.title),
+                jsonContent = json
+            )
+        }
     }
 
     suspend fun importDeckFromJson(

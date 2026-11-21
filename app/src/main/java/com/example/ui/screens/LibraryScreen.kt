@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,16 +30,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +56,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -60,14 +71,22 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,13 +115,47 @@ fun LibraryScreen(
     onOpenDetails: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
+    var pendingJsonToWrite by remember { mutableStateOf<String?>(null) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
+    val exportSuccessMessage = stringResource(R.string.export_json_success)
+    val exportErrorMessage = stringResource(R.string.export_json_error)
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val jsonContent = pendingJsonToWrite
+        pendingJsonToWrite = null
+        if (uri != null && jsonContent != null) {
+            coroutineScope.launch {
+                val writeResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                            writer.write(jsonContent)
+                        } ?: error("No se pudo abrir el destino seleccionado.")
+                    }
+                }
+                writeResult.fold(
+                    onSuccess = { viewModel.showMessage(exportSuccessMessage) },
+                    onFailure = { viewModel.showMessage(exportErrorMessage) }
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.pendingExport) {
+        val exportFile = uiState.pendingExport ?: return@LaunchedEffect
+        pendingJsonToWrite = exportFile.jsonContent
+        viewModel.consumePendingExport()
+        createDocumentLauncher.launch(exportFile.fileName)
+    }
 
     val shouldLoadMoreDecks by remember(uiState.hasMoreDecks, uiState.decks.size) {
         derivedStateOf {
@@ -116,6 +169,12 @@ fun LibraryScreen(
     LaunchedEffect(shouldLoadMoreDecks) {
         if (shouldLoadMoreDecks) {
             viewModel.loadMoreDecks()
+        }
+    }
+
+    LaunchedEffect(uiState.searchQuery) {
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            listState.scrollToItem(0)
         }
     }
 
@@ -169,117 +228,146 @@ fun LibraryScreen(
                     enter = fadeIn(tween(durationMillis = 260, easing = FastOutSlowInEasing)),
                     modifier = Modifier.weight(1f)
                 ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        if (uiState.decks.isEmpty()) {
-                            item {
-                                EmptyLibraryMinimalCard()
-                            }
-                        } else {
-                    items(uiState.decks, key = { it.id }) { deck ->
-                        val onCardClick = remember(deck.id, noActiveMessage) {
-                            {
-                                viewModel.onDeckCardClicked(
-                                    deckId = deck.id,
-                                    noActiveMessage = noActiveMessage,
-                                    onLaunchQuiz = onStartQuiz
-                                )
-                            }
-                        }
-                        val onSelectCountClick = remember(deck) { { deckPendingLimitPicker = deck } }
-                        val onEditClick = remember(deck.id) { { onEditDeck(deck.id) } }
-                        val onDetailsClick = remember(deck.id) { { onOpenDetails(deck.id) } }
-                        val onDeleteClick = remember(deck) { { deckPendingDelete = deck } }
-
-                        DeckCard(
-                            deck = deck,
-                            onCardClick = onCardClick,
-                            onSelectCountClick = onSelectCountClick,
-                            onEditClick = onEditClick,
-                            onDetailsClick = onDetailsClick,
-                            onDeleteClick = onDeleteClick
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        DeckSearchBar(
+                            query = uiState.searchQuery,
+                            onQueryChange = viewModel::onSearchQueryChange,
+                            onClear = viewModel::clearSearchQuery,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 4.dp, bottom = 10.dp)
                         )
-                    }
 
-                    if (uiState.hasMoreDecks || uiState.isLoadingMore) {
-                        item(key = "decks_loading_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = InkSecondary,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            if (uiState.decks.isEmpty()) {
+                                item(key = "empty_state") {
+                                    if (uiState.searchQuery.isNotBlank()) {
+                                        EmptySearchResultsCard(
+                                            query = uiState.searchQuery.trim(),
+                                            onClearSearch = viewModel::clearSearchQuery
+                                        )
+                                    } else {
+                                        EmptyLibraryMinimalCard()
+                                    }
+                                }
+                            } else {
+                                items(uiState.decks, key = { it.id }) { deck ->
+                                    val onCardClick = remember(deck.id, noActiveMessage) {
+                                        {
+                                            viewModel.onDeckCardClicked(
+                                                deckId = deck.id,
+                                                noActiveMessage = noActiveMessage,
+                                                onLaunchQuiz = onStartQuiz
+                                            )
+                                        }
+                                    }
+                                    val onSelectCountClick = remember(deck) { { deckPendingLimitPicker = deck } }
+                                    val onEditClick = remember(deck.id) { { onEditDeck(deck.id) } }
+                                    val onDetailsClick = remember(deck.id) { { onOpenDetails(deck.id) } }
+                                    val onExportClick = remember(deck.id) { { viewModel.requestExportDeck(deck.id) } }
+                                    val onDeleteClick = remember(deck) { { deckPendingDelete = deck } }
+
+                                    DeckCard(
+                                        deck = deck,
+                                        onCardClick = onCardClick,
+                                        onSelectCountClick = onSelectCountClick,
+                                        onEditClick = onEditClick,
+                                        onDetailsClick = onDetailsClick,
+                                        onExportClick = onExportClick,
+                                        onDeleteClick = onDeleteClick
+                                    )
+                                }
+
+                                if (uiState.hasMoreDecks || uiState.isLoadingMore) {
+                                    item(key = "decks_loading_more") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = InkSecondary,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Compact stacked action buttons below the deck stack
+                            if (uiState.searchQuery.isBlank()) {
+                                item(key = "library_actions") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp, bottom = 16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { showImportSheet = true },
+                                            shape = MaterialTheme.shapes.medium,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = InkPrimary,
+                                                contentColor = BackgroundPaper
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.78f)
+                                                .widthIn(min = 210.dp, max = 280.dp)
+                                                .height(48.dp)
+                                                .testTag("import_json_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.action_import_json),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { showGuideSheet = true },
+                                            shape = MaterialTheme.shapes.medium,
+                                            border = BorderStroke(1.dp, HairlineBorderStrong),
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.78f)
+                                                .widthIn(min = 210.dp, max = 280.dp)
+                                                .defaultMinSize(minHeight = 44.dp)
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("json_guide_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Code,
+                                                contentDescription = null,
+                                                tint = InkSecondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.action_json_guide),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = InkSecondary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
-
-                // Permanent action buttons below the deck stack
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { showImportSheet = true },
-                            shape = MaterialTheme.shapes.medium,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = InkPrimary,
-                                contentColor = BackgroundPaper
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("import_json_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.action_import_json),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { showGuideSheet = true },
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, HairlineBorderStrong),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("json_guide_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Code,
-                                contentDescription = null,
-                                tint = InkPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.action_json_guide),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = InkPrimary
-                            )
-                        }
-                    }
-                }
-            }
                 }
             }
         }
@@ -481,6 +569,7 @@ private fun DeckCard(
     onSelectCountClick: () -> Unit,
     onEditClick: () -> Unit,
     onDetailsClick: () -> Unit,
+    onExportClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -611,6 +700,27 @@ private fun DeckCard(
                     DropdownMenuItem(
                         text = {
                             Text(
+                                text = stringResource(R.string.menu_export_json),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.FileDownload,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onExportClick()
+                        },
+                        modifier = Modifier.testTag("menu_export_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
                                 text = stringResource(R.string.menu_delete_deck),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = WrongRed
@@ -630,6 +740,139 @@ private fun DeckCard(
                         modifier = Modifier.testTag("menu_delete_${deck.id}")
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeckSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkPrimary),
+        placeholder = {
+            Text(
+                text = stringResource(R.string.search_decks_placeholder),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = if (query.isNotEmpty()) CobaltAccent else InkSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        onClear()
+                        focusManager.clearFocus()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("clear_search_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.search_clear_description),
+                        tint = InkSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = { focusManager.clearFocus() }
+        ),
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = SurfaceWhite,
+            unfocusedContainerColor = SurfaceWhite,
+            focusedBorderColor = CobaltBorder,
+            unfocusedBorderColor = HairlineBorder,
+            cursorColor = CobaltAccent,
+            focusedTextColor = InkPrimary,
+            unfocusedTextColor = InkPrimary
+        ),
+        modifier = modifier.testTag("deck_search_input")
+    )
+}
+
+@Composable
+private fun EmptySearchResultsCard(
+    query: String,
+    onClearSearch: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = SurfaceWhite,
+        border = BorderStroke(1.dp, HairlineBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("empty_search_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 28.dp, horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SurfaceMuted),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SearchOff,
+                    contentDescription = null,
+                    tint = InkSecondary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.empty_search_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary
+            )
+            Text(
+                text = stringResource(R.string.empty_search_subtitle, query),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary,
+                textAlign = TextAlign.Center
+            )
+            OutlinedButton(
+                onClick = onClearSearch,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, HairlineBorderStrong),
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .minimumInteractiveComponentSize()
+                    .testTag("empty_search_clear_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_clear_search),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary
+                )
             }
         }
     }

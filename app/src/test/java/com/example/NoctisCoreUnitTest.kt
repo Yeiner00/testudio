@@ -1,11 +1,13 @@
 package com.example
 
+import com.example.data.local.DeckQuestionSearchRow
 import com.example.data.local.QuestionEntity
 import com.example.data.model.MatchingPair
 import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
 import com.example.data.model.UserAnswer
+import com.example.domain.DeckSearchEngine
 import com.example.domain.JsonDeckImporter
 import com.example.domain.QuizEvaluator
 import com.example.domain.SpacedRepetitionEngine
@@ -186,11 +188,135 @@ class NoctisCoreUnitTest {
     }
 
     @Test
+    fun smartQuizSelectionFillsFullDeckSizeWhenActiveCountWithinLimit() {
+        val now = 1_700_000_000_000L
+        val fourQuestions = listOf(
+            QuestionEntity(1L, 1L, "true_false", "Q1", "{}", "E", nextReviewAt = now + 60_000L, totalAttempts = 1, lastResultCorrect = true, repetitions = 1),
+            QuestionEntity(2L, 1L, "true_false", "Q2", "{}", "E", nextReviewAt = now + 60_000L, totalAttempts = 1, lastResultCorrect = true, repetitions = 1),
+            QuestionEntity(3L, 1L, "true_false", "Q3", "{}", "E", nextReviewAt = now - 1_000L, totalAttempts = 1, lastResultCorrect = false, lapses = 1, repetitions = 0),
+            QuestionEntity(4L, 1L, "true_false", "Q4", "{}", "E", nextReviewAt = 0L, totalAttempts = 0)
+        )
+        val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(fourQuestions, limit = 10, nowMillis = now)
+        assertEquals(4, selected.size)
+        assertEquals(3L, selected[0].id)
+        assertEquals(4L, selected[1].id)
+        assertEquals(setOf(1L, 2L), selected.drop(2).map { it.id }.toSet())
+    }
+
+    @Test
+    fun exportRoundTripPreservesAllQuestionTypesAndSanitizesFileName() {
+        val parsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        val domainQuestions = parsed.questions.mapIndexed { idx, pq ->
+            StudyQuestion(
+                id = idx.toLong() + 1L,
+                deckId = 1L,
+                type = pq.type,
+                prompt = pq.prompt,
+                payload = JsonDeckImporter.deserializePayload(pq.type, pq.payloadJson),
+                explanation = pq.explanation,
+                nextReviewAt = 0L,
+                intervalMinutes = 0L,
+                easeFactor = 2.5f,
+                repetitions = 0,
+                lapses = 0,
+                lastReviewedAt = null,
+                lastResultCorrect = null
+            )
+        }
+        val exportedJson = JsonDeckImporter.exportDeckToJson(
+            title = parsed.title,
+            description = parsed.description,
+            questions = domainQuestions
+        )
+        val reimported = JsonDeckImporter.parseDeck(exportedJson).getOrThrow()
+        assertEquals(parsed.title, reimported.title)
+        assertEquals(parsed.description, reimported.description)
+        assertEquals(parsed.questions.size, reimported.questions.size)
+        parsed.questions.forEachIndexed { idx, original ->
+            assertEquals(original.type, reimported.questions[idx].type)
+            assertEquals(original.prompt, reimported.questions[idx].prompt)
+            assertEquals(original.explanation, reimported.questions[idx].explanation)
+            assertEquals(
+                JsonDeckImporter.deserializePayload(original.type, original.payloadJson),
+                JsonDeckImporter.deserializePayload(reimported.questions[idx].type, reimported.questions[idx].payloadJson)
+            )
+        }
+        assertEquals("biologia_celular.json", JsonDeckImporter.buildSuggestedFileName("Biología Celular"))
+    }
+
+    @Test
     fun availableQuestionCountOptionsBoundToDeckSize() {
         assertEquals(listOf(4), SpacedRepetitionEngine.availableQuestionCountOptions(4))
         assertEquals(listOf(10, 15), SpacedRepetitionEngine.availableQuestionCountOptions(15))
         assertEquals(listOf(10, 20), SpacedRepetitionEngine.availableQuestionCountOptions(20))
         assertEquals(listOf(10, 20, 25), SpacedRepetitionEngine.availableQuestionCountOptions(25))
         assertEquals(listOf(10, 20, 30), SpacedRepetitionEngine.availableQuestionCountOptions(200))
+    }
+
+    @Test
+    fun deckSearchMatchesTitleAndQuestionContentAccentInsensitiveWithoutJsonKeys() {
+        val bioParsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        val bioRows = bioParsed.questions.map {
+            DeckQuestionSearchRow(
+                deckId = 1L,
+                prompt = it.prompt,
+                payloadJson = it.payloadJson,
+                explanation = it.explanation
+            )
+        }
+
+        // Accent-insensitive title match
+        assertTrue(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("biologia")
+            )
+        )
+        // Content match inside options/explanation ("mitocondria")
+        assertTrue(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("mitocondria")
+            )
+        )
+        // Content match inside matching pair ("Cloroplasto" / "Fotosíntesis")
+        assertTrue(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("fotosintesis")
+            )
+        )
+        // Multi-word across title ("célula") + question prompt ("ATP")
+        assertTrue(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("celula atp")
+            )
+        )
+        // Must NOT match raw JSON schema key names like "correctIndex" or "payload"
+        assertFalse(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("correctIndex")
+            )
+        )
+        assertFalse(
+            DeckSearchEngine.matchesDeck(
+                title = bioParsed.title,
+                description = bioParsed.description,
+                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("programacion")
+            )
+        )
     }
 }
