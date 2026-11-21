@@ -1,0 +1,100 @@
+<resources>
+    <string name="app_name">Testudio</string>
+
+    <!-- Library / Main Screen -->
+    <string name="library_title">Testudio</string>
+    <string name="action_json_guide">Guía JSON</string>
+    <string name="action_import_json">Importar JSON</string>
+    <string name="empty_library_title">Sin mazos todavía</string>
+    <string name="deck_menu_description">Opciones del mazo</string>
+    <string name="menu_question_count">Preguntas: %1$d</string>
+    <string name="menu_edit_deck">Editar</string>
+    <string name="menu_deck_details">Detalles</string>
+    <string name="menu_delete_deck">Eliminar</string>
+    <string name="question_count_dialog_title">Preguntas por test</string>
+    <string name="question_count_dialog_subtitle">Elige cuántas preguntas saldrán en cada intento. Se priorizan las falladas y las aún no vistas.</string>
+    <string name="question_count_option">%1$d preguntas</string>
+    <string name="delete_deck_title">Eliminar mazo</string>
+    <string name="delete_deck_message">Se eliminarán "%1$s" y todo su historial y progreso.</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="cooldown_dialog_title">Mazo al día</string>
+    <string name="cooldown_dialog_message">Todas las preguntas activas están en tiempo de espera para no repetirse. Próximo repaso en %1$s.</string>
+    <string name="action_practice_anyway">Repasar de todas formas</string>
+    <string name="action_close">Cerrar</string>
+    <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
+
+    <!-- Import & Guide -->
+    <string name="import_sheet_title">Importar mazo JSON</string>
+    <string name="import_from_file">Seleccionar archivo .json</string>
+    <string name="import_from_file_desc">Abre un archivo guardado en tu dispositivo sin conexión</string>
+    <string name="import_paste_label">O pega el contenido JSON aquí</string>
+    <string name="import_paste_hint">{\n  "title": "Mi mazo",\n  "questions": [ ... ]\n}</string>
+    <string name="action_import_text">Importar JSON pegado</string>
+    <string name="guide_title">Guía y plantilla JSON</string>
+    <string name="guide_intro">Usa este formato simple para crear tus propios mazos. Incluye los 4 tipos: opción única, múltiple, verdadero/falso y asocie.</string>
+    <string name="action_copy_template">Copiar plantilla</string>
+    <string name="template_copied">Plantilla JSON copiada al portapapeles</string>
+
+    <!-- Edit Deck / Question Selection -->
+    <string name="edit_deck_title">Editar mazo</string>
+    <string name="prep_select_questions">Preguntas activas en el test</string>
+    <string name="filter_due">Disponibles (%1$d)</string>
+    <string name="filter_all">Todas (%1$d)</string>
+    <string name="filter_lapsed">Por reforzar (%1$d)</string>
+    <string name="type_all">Todos</string>
+    <string name="type_single">Opción única</string>
+    <string name="type_multiple">Múltiple</string>
+    <string name="type_true_false">V / F</string>
+    <string name="type_matching">Asocie</string>
+    <string name="action_select_visible">Activar visibles</string>
+    <string name="action_clear_selection">Desactivar visibles</string>
+    <string name="action_reset_cooldowns">Reiniciar esperas</string>
+    <string name="reset_cooldowns_done">Todas las preguntas están listas para practicar</string>
+    <string name="status_ready_now">Lista ahora</string>
+    <string name="status_needs_review">Reforzar · %1$s</string>
+    <string name="status_cooldown">En espera · %1$s</string>
+    <string name="empty_filtered_questions">No hay preguntas con este filtro. Cambia a "Todas" o ajusta el tipo.</string>
+
+    <!-- Deck Details & Most Failed -->
+    <string name="details_title">Detalles</string>
+    <string name="details_average_label">Promedio de notas</string>
+    <string name="details_attempts_count">%1$d intentos completados</string>
+    <string name="details_no_attempts">Sin intentos aún</string>
+    <string name="details_most_failed_title">Preguntas más falladas</string>
+    <string name="details_not_enough_data">Aún no hay suficientes datos</string>
+    <string name="details_not_enough_data_hint">Cada pregunta necesita al menos 3 respuestas registradas para aparecer aquí.</string>
+    <string name="details_fail_ratio">%1$d de %2$d</string>
+
+    <!-- Quiz Session -->
+    <string name="quiz_exit_title">¿Salir del test?</string>
+    <string name="quiz_exit_message">Las preguntas ya respondidas guardaron su progreso y próximo repaso.</string>
+    <string name="action_exit">Salir</string>
+    <string name="action_keep_studying">Seguir</string>
+    <string name="label_true">Verdadero</string>
+    <string name="label_false">Falso</string>
+    <string name="action_check_answer">Comprobar respuesta</string>
+    <string name="action_next_question">Continuar</string>
+    <string name="action_finish_quiz">Ver resumen</string>
+    <string name="feedback_correct_title">¡Respuesta correcta!</string>
+    <string name="feedback_correct_subtitle">Intervalo de repetición ampliado automáticamente.</string>
+    <string name="feedback_wrong_title">Respuesta incorrecta</string>
+    <string name="badge_missed_correct">Faltó marcar</string>
+    <string name="badge_your_choice">Tu elección</string>
+    <string name="matching_instruction">Toca un elemento de la izquierda y luego su pareja de la derecha.</string>
+    <string name="matching_left_header">Concepto</string>
+    <string name="matching_right_header">Correspondencia</string>
+    <string name="matching_correct_pair">Correcta: %1$s</string>
+
+    <!-- Summary -->
+    <string name="summary_title">Resumen de práctica</string>
+    <string name="summary_accuracy_label">Aciertos</string>
+    <string name="summary_correct_count">Correctas</string>
+    <string name="summary_wrong_count">Incorrectas</string>
+    <string name="summary_perfect_title">¡Sesión impecable!</string>
+    <string name="summary_perfect_body">Todas las preguntas respondidas ampliaron su intervalo para no repetirse pronto.</string>
+    <string name="action_view_details">Ver detalles</string>
+    <string name="action_hide_details">Ocultar detalles</string>
+    <string name="action_repeat_quiz">Repetir</string>
+    <string name="action_finish_summary">Terminar</string>
+</resources>

@@ -1,0 +1,429 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.model.QuestionType
+import com.example.data.model.StudyQuestion
+import com.example.domain.SpacedRepetitionEngine
+import com.example.ui.theme.BackgroundPaper
+import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.CobaltBorder
+import com.example.ui.theme.CobaltSoft
+import com.example.ui.theme.CorrectGreen
+import com.example.ui.theme.CorrectGreenBg
+import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.SurfaceMuted
+import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.WarningAmber
+import com.example.ui.theme.WarningAmberBg
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeckPrepScreen(
+    viewModel: DeckPrepViewModel,
+    onBack: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshNow()
+    }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        val msg = uiState.snackbarMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.consumeSnackbar()
+        }
+    }
+
+    Scaffold(
+        containerColor = BackgroundPaper,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = BackgroundPaper,
+                    titleContentColor = InkPrimary
+                ),
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("edit_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_exit),
+                            tint = InkPrimary
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = uiState.deckTitle.ifBlank { stringResource(R.string.edit_deck_title) },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                actions = {
+                    TextButton(
+                        onClick = { viewModel.resetCooldowns() },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reset_cooldowns_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            tint = InkPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.action_reset_cooldowns),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = InkPrimary
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 640.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PrepFilterChip(
+                                selected = uiState.availabilityFilter == AvailabilityFilter.ALL,
+                                label = stringResource(R.string.filter_all, uiState.allQuestions.size),
+                                testTag = "filter_all_chip",
+                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.ALL) }
+                            )
+                            PrepFilterChip(
+                                selected = uiState.availabilityFilter == AvailabilityFilter.DUE,
+                                label = stringResource(R.string.filter_due, uiState.dueCount),
+                                testTag = "filter_due_chip",
+                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.DUE) }
+                            )
+                            PrepFilterChip(
+                                selected = uiState.availabilityFilter == AvailabilityFilter.LAPSED,
+                                label = stringResource(R.string.filter_lapsed, uiState.lapsedCount),
+                                testTag = "filter_lapsed_chip",
+                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.LAPSED) }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PrepFilterChip(
+                                selected = uiState.typeFilter == null,
+                                label = stringResource(R.string.type_all),
+                                testTag = "type_all_chip",
+                                onClick = { viewModel.setTypeFilter(null) }
+                            )
+                            QuestionType.entries.forEach { qType ->
+                                PrepFilterChip(
+                                    selected = uiState.typeFilter == qType,
+                                    label = stringResource(qType.labelRes),
+                                    testTag = "type_${qType.storageKey}_chip",
+                                    onClick = { viewModel.setTypeFilter(qType) }
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.prep_select_questions)} (${uiState.activeCount}/${uiState.allQuestions.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    onClick = { viewModel.setVisibleIncluded(true) },
+                                    modifier = Modifier.testTag("select_visible_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.action_select_visible),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = CobaltAccent
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { viewModel.setVisibleIncluded(false) },
+                                    modifier = Modifier.testTag("clear_selection_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.action_clear_selection),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = InkSecondary
+                                    )
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = HairlineBorder)
+                    }
+                }
+
+                if (uiState.visibleQuestions.isEmpty()) {
+                    item {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = SurfaceWhite,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.empty_filtered_questions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(20.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(uiState.visibleQuestions, key = { it.id }) { question ->
+                        SelectableQuestionCard(
+                            question = question,
+                            isSelected = question.isIncluded,
+                            nowMillis = uiState.nowMillis,
+                            onToggle = { viewModel.toggleQuestionIncluded(question) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrepFilterChip(
+    selected: Boolean,
+    label: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = InkPrimary,
+            selectedLabelColor = SurfaceWhite,
+            containerColor = SurfaceWhite,
+            labelColor = InkSecondary
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = HairlineBorder,
+            selectedBorderColor = InkPrimary
+        ),
+        modifier = Modifier.testTag(testTag)
+    )
+}
+
+@Composable
+private fun SelectableQuestionCard(
+    question: StudyQuestion,
+    isSelected: Boolean,
+    nowMillis: Long,
+    onToggle: () -> Unit
+) {
+    val bg by animateColorAsState(
+        targetValue = if (isSelected) CobaltSoft else SurfaceWhite,
+        label = "prep_card_bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (isSelected) CobaltBorder else HairlineBorder,
+        label = "prep_card_border"
+    )
+
+    val isDue = question.isDue(nowMillis)
+    val remainingText = SpacedRepetitionEngine.formatCooldownRemaining(question.nextReviewAt, nowMillis)
+
+    Surface(
+        onClick = onToggle,
+        shape = MaterialTheme.shapes.medium,
+        color = bg,
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("select_question_${question.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (isSelected) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                contentDescription = null,
+                tint = if (isSelected) CobaltAccent else InkSecondary,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(22.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = SurfaceMuted
+                    ) {
+                        Text(
+                            text = stringResource(question.type.labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = InkPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    val (badgeBg, badgeColor, badgeText) = when {
+                        question.needsReinforcement() && !isDue -> Triple(
+                            WarningAmberBg,
+                            WarningAmber,
+                            stringResource(R.string.status_needs_review, remainingText)
+                        )
+                        isDue -> Triple(
+                            CorrectGreenBg,
+                            CorrectGreen,
+                            stringResource(R.string.status_ready_now)
+                        )
+                        else -> Triple(
+                            SurfaceMuted,
+                            InkSecondary,
+                            stringResource(R.string.status_cooldown, remainingText)
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = badgeColor,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = badgeColor
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = question.prompt,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkPrimary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}

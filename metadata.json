@@ -1,0 +1,6 @@
+{
+  "name": "Testudio",
+  "description": "Aplicación de estudio offline tipo Anki con importación JSON, estadísticas de fallos, cuatro tipos de cuestionarios y repetición espaciada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

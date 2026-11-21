@@ -1,0 +1,56 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        DeckEntity::class,
+        QuestionEntity::class,
+        StudySessionEntity::class
+    ],
+    version = 3,
+    exportSchema = false
+)
+abstract class NoctisDatabase : RoomDatabase() {
+    abstract fun deckDao(): DeckDao
+    abstract fun questionDao(): QuestionDao
+    abstract fun studySessionDao(): StudySessionDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: NoctisDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN isIncluded INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE questions ADD COLUMN totalAttempts INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE questions ADD COLUMN wrongCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE questions ADD COLUMN lastWrongAt INTEGER")
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE decks ADD COLUMN questionLimit INTEGER NOT NULL DEFAULT 10")
+            }
+        }
+
+        fun getInstance(context: Context): NoctisDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    NoctisDatabase::class.java,
+                    "noctis_quiz.db"
+                )
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

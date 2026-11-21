@@ -1,0 +1,339 @@
+package com.example.ui.components
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.JsonDeckImporter
+import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.SurfaceMuted
+import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.WrongRed
+import com.example.ui.theme.WrongRedBg
+import com.example.ui.theme.WrongRedBorder
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ImportDeckModalSheet(
+    importError: String?,
+    isImporting: Boolean,
+    onDismiss: () -> Unit,
+    onClearError: () -> Unit,
+    onImportRawJson: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var pastedJson by remember { mutableStateOf("") }
+    var fileReadError by remember { mutableStateOf<String?>(null) }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            fileReadError = null
+            onClearError()
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("No se pudo abrir el archivo.")
+            }.fold(
+                onSuccess = { content -> onImportRawJson(content) },
+                onFailure = { err -> fileReadError = err.message ?: "Error al leer el archivo." }
+            )
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SurfaceWhite,
+        contentColor = InkPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.import_sheet_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = InkPrimary
+            )
+
+            Surface(
+                onClick = {
+                    openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                },
+                shape = MaterialTheme.shapes.medium,
+                color = SurfaceMuted,
+                border = BorderStroke(1.dp, HairlineBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("pick_json_file_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.UploadFile,
+                        contentDescription = stringResource(R.string.import_from_file),
+                        tint = CobaltAccent,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.import_from_file),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.import_from_file_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = HairlineBorder)
+
+            Text(
+                text = stringResource(R.string.import_paste_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = InkPrimary
+            )
+
+            OutlinedTextField(
+                value = pastedJson,
+                onValueChange = {
+                    pastedJson = it
+                    fileReadError = null
+                    onClearError()
+                },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.import_paste_hint),
+                        style = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 12.sp),
+                        color = InkSecondary.copy(alpha = 0.6f)
+                    )
+                },
+                textStyle = TextStyle(
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = InkPrimary
+                ),
+                minLines = 5,
+                maxLines = 9,
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = InkPrimary,
+                    unfocusedBorderColor = HairlineBorder,
+                    focusedContainerColor = SurfaceMuted.copy(alpha = 0.5f),
+                    unfocusedContainerColor = SurfaceMuted.copy(alpha = 0.5f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("paste_json_input")
+            )
+
+            val visibleError = fileReadError ?: importError
+            AnimatedVisibility(visible = visibleError != null) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = WrongRedBg,
+                    border = BorderStroke(1.dp, WrongRedBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = WrongRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = visibleError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = WrongRed
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = { onImportRawJson(pastedJson) },
+                enabled = pastedJson.isNotBlank() && !isImporting,
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = InkPrimary,
+                    contentColor = SurfaceWhite
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("submit_pasted_json_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_import_text),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun JsonGuideModalSheet(
+    onDismiss: () -> Unit,
+    onTemplateCopied: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val clipboard = LocalClipboardManager.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SurfaceWhite,
+        contentColor = InkPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.guide_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = InkPrimary
+            )
+
+            Text(
+                text = stringResource(R.string.guide_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary
+            )
+
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = SurfaceMuted,
+                border = BorderStroke(1.dp, HairlineBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .horizontalScroll(rememberScrollState())
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = JsonDeckImporter.SAMPLE_TEMPLATE_JSON,
+                        style = TextStyle(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = InkPrimary
+                        )
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(JsonDeckImporter.SAMPLE_TEMPLATE_JSON))
+                    onTemplateCopied()
+                },
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, InkPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("copy_template_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    tint = InkPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_copy_template),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary
+                )
+            }
+        }
+    }
+}

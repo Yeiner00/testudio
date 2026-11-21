@@ -1,0 +1,628 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.local.DeckWithStats
+import com.example.domain.SpacedRepetitionEngine
+import com.example.ui.components.ImportDeckModalSheet
+import com.example.ui.components.JsonGuideModalSheet
+import com.example.ui.theme.BackgroundPaper
+import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.CobaltBorder
+import com.example.ui.theme.CobaltSoft
+import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.SurfaceMuted
+import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.WrongRed
+
+@Composable
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onStartQuiz: (deckId: Long, questionIds: List<Long>) -> Unit,
+    onEditDeck: (Long) -> Unit,
+    onOpenDetails: (Long) -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showImportSheet by remember { mutableStateOf(false) }
+    var showGuideSheet by remember { mutableStateOf(false) }
+    var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
+    var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
+    val noActiveMessage = stringResource(R.string.no_active_questions_message)
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshNow()
+    }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        val message = uiState.snackbarMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeSnackbar()
+        }
+    }
+
+    Scaffold(
+        containerColor = BackgroundPaper,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 640.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.noctisquiz_icon_fg_1795220747832),
+                            contentDescription = stringResource(R.string.app_name),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                        )
+                        Text(
+                            text = stringResource(R.string.library_title),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = InkPrimary
+                        )
+                    }
+                }
+
+                if (uiState.decks.isEmpty()) {
+                    item {
+                        EmptyLibraryMinimalCard()
+                    }
+                } else {
+                    items(uiState.decks, key = { it.id }) { deck ->
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn() + slideInVertically { it / 8 }
+                        ) {
+                            DeckCard(
+                                deck = deck,
+                                onCardClick = {
+                                    viewModel.onDeckCardClicked(
+                                        deckId = deck.id,
+                                        noActiveMessage = noActiveMessage,
+                                        onLaunchQuiz = onStartQuiz
+                                    )
+                                },
+                                onSelectCountClick = { deckPendingLimitPicker = deck },
+                                onEditClick = { onEditDeck(deck.id) },
+                                onDetailsClick = { onOpenDetails(deck.id) },
+                                onDeleteClick = { deckPendingDelete = deck }
+                            )
+                        }
+                    }
+                }
+
+                // Permanent action buttons below the deck stack
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = { showImportSheet = true },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = InkPrimary,
+                                contentColor = SurfaceWhite
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("import_json_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.action_import_json),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { showGuideSheet = true },
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("json_guide_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Code,
+                                contentDescription = null,
+                                tint = InkPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.action_json_guide),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = InkPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showImportSheet) {
+        ImportDeckModalSheet(
+            importError = uiState.importError,
+            isImporting = uiState.isImporting,
+            onDismiss = {
+                viewModel.clearImportError()
+                showImportSheet = false
+            },
+            onClearError = { viewModel.clearImportError() },
+            onImportRawJson = { raw ->
+                viewModel.importJson(raw) {
+                    showImportSheet = false
+                }
+            }
+        )
+    }
+
+    if (showGuideSheet) {
+        val copiedMsg = stringResource(R.string.template_copied)
+        JsonGuideModalSheet(
+            onDismiss = { showGuideSheet = false },
+            onTemplateCopied = {
+                viewModel.showMessage(copiedMsg)
+            }
+        )
+    }
+
+    deckPendingLimitPicker?.let { target ->
+        val maxAvailable = if (target.activeQuestions > 0) target.activeQuestions else target.totalQuestions
+        val options = SpacedRepetitionEngine.availableQuestionCountOptions(maxAvailable)
+        val currentEffective = target.effectiveQuestionLimit
+
+        AlertDialog(
+            onDismissRequest = { deckPendingLimitPicker = null },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = stringResource(R.string.question_count_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.question_count_dialog_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSecondary
+                    )
+                    options.forEach { countOption ->
+                        val isSelected = countOption == currentEffective
+                        Surface(
+                            onClick = {
+                                viewModel.updateDeckQuestionLimit(target.id, countOption)
+                                deckPendingLimitPicker = null
+                            },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isSelected) CobaltSoft else SurfaceWhite,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) CobaltBorder else HairlineBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("question_count_option_$countOption")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.question_count_option, countOption),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (isSelected) CobaltAccent else InkPrimary
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = CobaltAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { deckPendingLimitPicker = null }) {
+                    Text(
+                        text = stringResource(R.string.action_close),
+                        color = InkSecondary
+                    )
+                }
+            }
+        )
+    }
+
+    uiState.pendingCooldownLaunch?.let { cooldown ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissCooldownDialog() },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = stringResource(R.string.cooldown_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.cooldown_dialog_message, cooldown.nextAvailableInText),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissCooldownDialog()
+                        onStartQuiz(cooldown.deckId, cooldown.activeQuestionIds)
+                    },
+                    modifier = Modifier.testTag("practice_anyway_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_practice_anyway),
+                        color = CobaltAccent
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissCooldownDialog() }) {
+                    Text(
+                        text = stringResource(R.string.action_close),
+                        color = InkSecondary
+                    )
+                }
+            }
+        )
+    }
+
+    deckPendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deckPendingDelete = null },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = stringResource(R.string.delete_deck_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.delete_deck_message, target.title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteDeck(target.id)
+                        deckPendingDelete = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_deck_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        color = WrongRed
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deckPendingDelete = null }) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = InkSecondary
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DeckCard(
+    deck: DeckWithStats,
+    onCardClick: () -> Unit,
+    onSelectCountClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDetailsClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = onCardClick,
+        shape = MaterialTheme.shapes.large,
+        color = SurfaceWhite,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, HairlineBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("deck_card_${deck.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = deck.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (deck.description.isNotBlank()) {
+                    Text(
+                        text = deck.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("deck_menu_${deck.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.deck_menu_description),
+                        tint = InkSecondary
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = SurfaceWhite
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(
+                                    R.string.menu_question_count,
+                                    deck.effectiveQuestionLimit
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.FormatListNumbered,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectCountClick()
+                        },
+                        modifier = Modifier.testTag("menu_question_count_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.menu_edit_deck),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onEditClick()
+                        },
+                        modifier = Modifier.testTag("menu_edit_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.menu_deck_details),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.BarChart,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDetailsClick()
+                        },
+                        modifier = Modifier.testTag("menu_details_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.menu_delete_deck),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = WrongRed
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                tint = WrongRed
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDeleteClick()
+                        },
+                        modifier = Modifier.testTag("menu_delete_${deck.id}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyLibraryMinimalCard() {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = SurfaceWhite,
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, HairlineBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 28.dp, horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SurfaceMuted),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoStories,
+                    contentDescription = null,
+                    tint = InkPrimary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.empty_library_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary
+            )
+        }
+    }
+}

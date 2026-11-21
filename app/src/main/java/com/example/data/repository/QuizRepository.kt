@@ -1,0 +1,212 @@
+package com.example.data.repository
+
+import android.content.Context
+import com.example.data.local.DeckDao
+import com.example.data.local.DeckEntity
+import com.example.data.local.DeckWithStats
+import com.example.data.local.QuestionDao
+import com.example.data.local.QuestionEntity
+import com.example.data.local.StudySessionDao
+import com.example.data.local.StudySessionEntity
+import com.example.data.model.DeckLaunchResult
+import com.example.data.model.QuestionType
+import com.example.data.model.StudyQuestion
+import com.example.domain.JsonDeckImporter
+import com.example.domain.SpacedRepetitionEngine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
+
+data class DeckDetails(
+    val deckTitle: String,
+    val deckDescription: String,
+    val attemptCount: Int,
+    val averagePercent: Int?,
+    val mostFailedQuestions: List<StudyQuestion>
+)
+
+class QuizRepository(
+    private val deckDao: DeckDao,
+    private val questionDao: QuestionDao,
+    private val studySessionDao: StudySessionDao
+) {
+    fun observeDecksWithStats(nowMillis: Long = System.currentTimeMillis()): Flow<List<DeckWithStats>> =
+        deckDao.observeDecksWithStats(nowMillis)
+
+    fun observeDeck(deckId: Long): Flow<DeckEntity?> =
+        deckDao.observeDeck(deckId)
+
+    fun observeQuestionsForDeck(deckId: Long): Flow<List<StudyQuestion>> =
+        questionDao.observeQuestionsForDeck(deckId).map { list ->
+            list.map { it.toDomain() }
+        }
+
+    fun observeDeckDetails(deckId: Long): Flow<DeckDetails> = combine(
+        deckDao.observeDeck(deckId),
+        questionDao.observeQuestionsForDeck(deckId),
+        studySessionDao.observeSessionsForDeck(deckId)
+    ) { deck, questionEntities, sessions ->
+        val domainQuestions = questionEntities.map { it.toDomain() }
+        val validSessions = sessions.filter { it.totalQuestions > 0 }
+        val averagePercent = if (validSessions.isEmpty()) {
+            null
+        } else {
+            val totalRatio = validSessions.sumOf { (it.correctCount * 100.0) / it.totalQuestions }
+            (totalRatio / validSessions.size).roundToInt()
+        }
+        DeckDetails(
+            deckTitle = deck?.title.orEmpty(),
+            deckDescription = deck?.description.orEmpty(),
+            attemptCount = validSessions.size,
+            averagePercent = averagePercent,
+            mostFailedQuestions = SpacedRepetitionEngine.rankMostFailedQuestions(domainQuestions)
+        )
+    }
+
+    suspend fun ensurePreloadedDecksSeeded(context: Context) {
+        val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("preloaded_decks_seeded_v1", false)) return
+
+        val now = System.currentTimeMillis()
+        importDeckFromJson(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON, now - 1_000L)
+        importDeckFromJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON, now)
+        prefs.edit().putBoolean("preloaded_decks_seeded_v1", true).apply()
+    }
+
+    suspend fun prepareDeckLaunch(
+        deckId: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): DeckLaunchResult {
+        val deck = deckDao.getDeckById(deckId)
+        val limit = deck?.questionLimit ?: 10
+        val activeQuestions = questionDao.getQuestionsForDeck(deckId).filter { it.isIncluded }
+        if (activeQuestions.isEmpty()) {
+            return DeckLaunchResult.NoActiveQuestions
+        }
+        val dueQuestions = activeQuestions.filter { it.nextReviewAt <= nowMillis }
+        if (dueQuestions.isNotEmpty()) {
+            val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(dueQuestions, limit)
+            return DeckLaunchResult.Ready(selected.map { it.id })
+        }
+        val earliestNext = activeQuestions.minOf { it.nextReviewAt }
+        val fallbackSelected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(activeQuestions, limit)
+        return DeckLaunchResult.InCooldown(
+            deckId = deckId,
+            activeQuestionIds = fallbackSelected.map { it.id },
+            nextAvailableInText = SpacedRepetitionEngine.formatCooldownRemaining(earliestNext, nowMillis)
+        )
+    }
+
+    suspend fun updateDeckQuestionLimit(deckId: Long, limit: Int) {
+        deckDao.updateQuestionLimit(deckId, limit.coerceAtLeast(1))
+    }
+
+    suspend fun getDeckTitle(deckId: Long): String {
+        return deckDao.getDeckById(deckId)?.title.orEmpty()
+    }
+
+    suspend fun importDeckFromJson(
+        rawJson: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Result<Pair<Long, Int>> {
+        val parsed = JsonDeckImporter.parseDeck(rawJson).getOrElse { return Result.failure(it) }
+        val deck = DeckEntity(
+            title = parsed.title,
+            description = parsed.description,
+            createdAt = nowMillis,
+            questionLimit = 10
+        )
+        val deckId = questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
+            parsed.questions.map { q ->
+                QuestionEntity(
+                    deckId = createdDeckId,
+                    type = q.type.storageKey,
+                    prompt = q.prompt,
+                    payloadJson = q.payloadJson,
+                    explanation = q.explanation,
+                    nextReviewAt = nowMillis
+                )
+            }
+        }
+        return Result.success(deckId to parsed.questions.size)
+    }
+
+    suspend fun deleteDeck(deckId: Long) {
+        deckDao.deleteDeckById(deckId)
+    }
+
+    suspend fun setQuestionIncluded(questionId: Long, included: Boolean) {
+        questionDao.setQuestionIncluded(questionId, included)
+    }
+
+    suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean) {
+        if (questionIds.isNotEmpty()) {
+            questionDao.setQuestionsIncluded(questionIds, included)
+        }
+    }
+
+    suspend fun getQuestionsByIds(ids: List<Long>): List<StudyQuestion> {
+        if (ids.isEmpty()) return emptyList()
+        val byId = questionDao.getQuestionsByIds(ids).associateBy { it.id }
+        return ids.mapNotNull { byId[it]?.toDomain() }
+    }
+
+    suspend fun recordAnswer(
+        questionId: Long,
+        isCorrect: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val existing = questionDao.getQuestionById(questionId) ?: return
+        val updated = SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
+        questionDao.updateQuestion(updated)
+    }
+
+    suspend fun resetDeckCooldowns(
+        deckId: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        questionDao.resetCooldownsForDeck(deckId, nowMillis)
+    }
+
+    suspend fun saveStudySession(
+        deckId: Long,
+        totalQuestions: Int,
+        correctCount: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val deck = deckDao.getDeckById(deckId) ?: return
+        studySessionDao.insertSession(
+            StudySessionEntity(
+                deckId = deckId,
+                deckTitle = deck.title,
+                totalQuestions = totalQuestions,
+                correctCount = correctCount,
+                completedAt = nowMillis
+            )
+        )
+    }
+
+    private fun QuestionEntity.toDomain(): StudyQuestion {
+        val qType = QuestionType.fromStorageKey(type)
+        return StudyQuestion(
+            id = id,
+            deckId = deckId,
+            type = qType,
+            prompt = prompt,
+            payload = JsonDeckImporter.deserializePayload(qType, payloadJson),
+            explanation = explanation,
+            nextReviewAt = nextReviewAt,
+            intervalMinutes = intervalMinutes,
+            easeFactor = easeFactor,
+            repetitions = repetitions,
+            lapses = lapses,
+            lastReviewedAt = lastReviewedAt,
+            lastResultCorrect = lastResultCorrect,
+            isIncluded = isIncluded,
+            totalAttempts = totalAttempts,
+            wrongCount = wrongCount,
+            lastWrongAt = lastWrongAt
+        )
+    }
+}
