@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -73,6 +74,8 @@ import com.example.ui.components.MultipleChoiceInput
 import com.example.ui.components.SingleChoiceInput
 import com.example.ui.components.TrueFalseInput
 import com.example.ui.theme.BackgroundPaper
+import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.CobaltSoft
 import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.CorrectGreenBg
 import com.example.ui.theme.CorrectGreenBorder
@@ -141,6 +144,7 @@ fun QuizSessionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -287,20 +291,42 @@ fun QuizSessionScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = SurfaceMuted
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(question.type.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = InkSecondary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = SurfaceMuted
+                        ) {
+                            Text(
+                                text = stringResource(question.type.labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+
+                        if (question.payload is QuestionPayload.MultipleChoice) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CobaltSoft
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.multiple_choice_select_count,
+                                        question.payload.correctIndices.size
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CobaltAccent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                     }
 
                     Text(
-                        text = question.prompt,
+                        text = "${uiState.currentIndex + 1}. ${question.prompt}",
                         style = MaterialTheme.typography.headlineSmall,
                         color = InkPrimary
                     )

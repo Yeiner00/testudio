@@ -5,9 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -59,11 +60,11 @@ class MainActivity : ComponentActivity() {
             studySessionDao = db.studySessionDao()
         )
 
-        setContent {
-            LaunchedEffect(Unit) {
-                repository.ensurePreloadedDecksSeeded(applicationContext)
-            }
+        lifecycleScope.launch {
+            repository.ensurePreloadedDecksSeeded(applicationContext)
+        }
 
+        setContent {
             NoctisQuizTheme {
                 val navController = rememberNavController()
 

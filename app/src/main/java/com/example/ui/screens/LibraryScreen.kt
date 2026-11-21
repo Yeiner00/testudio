@@ -149,11 +149,11 @@ fun LibraryScreen(
                     }
                 }
 
-                if (uiState.decks.isEmpty()) {
+                if (!uiState.isLoading && uiState.decks.isEmpty()) {
                     item {
                         EmptyLibraryMinimalCard()
                     }
-                } else {
+                } else if (uiState.decks.isNotEmpty()) {
                     items(uiState.decks, key = { it.id }) { deck ->
                         AnimatedVisibility(
                             visible = true,

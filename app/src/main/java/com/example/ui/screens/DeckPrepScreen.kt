@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
 import com.example.domain.SpacedRepetitionEngine
@@ -266,8 +267,9 @@ fun DeckPrepScreen(
                         }
                     }
                 } else {
-                    items(uiState.visibleQuestions, key = { it.id }) { question ->
+                    itemsIndexed(uiState.visibleQuestions, key = { _, q -> q.id }) { index, question ->
                         SelectableQuestionCard(
+                            questionNumber = index + 1,
                             question = question,
                             isSelected = question.isIncluded,
                             nowMillis = uiState.nowMillis,
@@ -314,6 +316,7 @@ private fun PrepFilterChip(
 
 @Composable
 private fun SelectableQuestionCard(
+    questionNumber: Int,
     question: StudyQuestion,
     isSelected: Boolean,
     nowMillis: Long,
@@ -374,6 +377,23 @@ private fun SelectableQuestionCard(
                         )
                     }
 
+                    if (question.payload is QuestionPayload.MultipleChoice) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = CobaltSoft
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.multiple_choice_select_count,
+                                    question.payload.correctIndices.size
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CobaltAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
                     val (badgeBg, badgeColor, badgeText) = when {
                         question.needsReinforcement() && !isDue -> Triple(
                             WarningAmberBg,
@@ -417,7 +437,7 @@ private fun SelectableQuestionCard(
                 }
 
                 Text(
-                    text = question.prompt,
+                    text = "$questionNumber. ${question.prompt}",
                     style = MaterialTheme.typography.bodyLarge,
                     color = InkPrimary,
                     maxLines = 3,

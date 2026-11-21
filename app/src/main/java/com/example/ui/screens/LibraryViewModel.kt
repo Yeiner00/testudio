@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class LibraryUiState(
+    val isLoading: Boolean = true,
     val decks: List<DeckWithStats> = emptyList(),
     val isImporting: Boolean = false,
     val importError: String? = null,
@@ -33,18 +34,22 @@ class LibraryViewModel(
     private val snackbarMessage = MutableStateFlow<String?>(null)
     private val pendingCooldownLaunch = MutableStateFlow<DeckLaunchResult.InCooldown?>(null)
 
-    private val decksFlow = refreshTick.flatMapLatest { now ->
-        repository.observeDecksWithStats(now)
+    private val decksWithSeedFlow = combine(
+        refreshTick.flatMapLatest { now -> repository.observeDecksWithStats(now) },
+        repository.isSeeded
+    ) { decks, seeded ->
+        decks to seeded
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
-        decksFlow,
+        decksWithSeedFlow,
         isImporting,
         importError,
         snackbarMessage,
         pendingCooldownLaunch
-    ) { decks, importing, error, message, cooldown ->
+    ) { (decks, seeded), importing, error, message, cooldown ->
         LibraryUiState(
+            isLoading = !seeded,
             decks = decks,
             isImporting = importing,
             importError = error,

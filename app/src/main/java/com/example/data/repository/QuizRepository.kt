@@ -14,6 +14,9 @@ import com.example.data.model.StudyQuestion
 import com.example.domain.JsonDeckImporter
 import com.example.domain.SpacedRepetitionEngine
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
@@ -31,6 +34,9 @@ class QuizRepository(
     private val questionDao: QuestionDao,
     private val studySessionDao: StudySessionDao
 ) {
+    private val _isSeeded = MutableStateFlow(false)
+    val isSeeded: StateFlow<Boolean> = _isSeeded.asStateFlow()
+
     fun observeDecksWithStats(nowMillis: Long = System.currentTimeMillis()): Flow<List<DeckWithStats>> =
         deckDao.observeDecksWithStats(nowMillis)
 
@@ -66,12 +72,16 @@ class QuizRepository(
 
     suspend fun ensurePreloadedDecksSeeded(context: Context) {
         val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("preloaded_decks_seeded_v1", false)) return
+        if (prefs.getBoolean("preloaded_decks_seeded_v1", false)) {
+            _isSeeded.value = true
+            return
+        }
 
         val now = System.currentTimeMillis()
         importDeckFromJson(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON, now - 1_000L)
         importDeckFromJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON, now)
         prefs.edit().putBoolean("preloaded_decks_seeded_v1", true).apply()
+        _isSeeded.value = true
     }
 
     suspend fun prepareDeckLaunch(
