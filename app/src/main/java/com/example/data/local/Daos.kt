@@ -10,6 +10,30 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DeckDao {
+    @Query("SELECT COUNT(*) FROM decks")
+    fun observeDecksCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT 
+            d.id,
+            d.title,
+            d.description,
+            d.createdAt,
+            d.questionLimit,
+            COUNT(q.id) AS totalQuestions,
+            SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
+            SUM(CASE WHEN q.isIncluded = 1 AND q.nextReviewAt <= :nowMillis THEN 1 ELSE 0 END) AS dueQuestions,
+            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions
+        FROM decks d
+        LEFT JOIN questions q ON d.id = q.deckId
+        GROUP BY d.id
+        ORDER BY d.createdAt DESC
+        LIMIT :limit
+        """
+    )
+    fun observeDecksWithStatsPaged(nowMillis: Long, limit: Int): Flow<List<DeckWithStats>>
+
     @Query(
         """
         SELECT 
@@ -90,6 +114,17 @@ interface QuestionDao {
         val deckId = deckDao.insertDeck(deck)
         insertQuestions(questionsBuilder(deckId))
         return deckId
+    }
+
+    @Transaction
+    suspend fun insertMultipleDecksWithQuestions(
+        deckDao: DeckDao,
+        entries: List<Pair<DeckEntity, (Long) -> List<QuestionEntity>>>
+    ) {
+        for ((deck, questionsBuilder) in entries) {
+            val deckId = deckDao.insertDeck(deck)
+            insertQuestions(questionsBuilder(deckId))
+        }
     }
 }
 

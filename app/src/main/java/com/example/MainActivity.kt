@@ -5,6 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,12 +49,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
+            statusBarStyle = SystemBarStyle.dark(
                 android.graphics.Color.TRANSPARENT
             ),
-            navigationBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
+            navigationBarStyle = SystemBarStyle.dark(
                 android.graphics.Color.TRANSPARENT
             )
         )
@@ -70,7 +74,23 @@ class MainActivity : ComponentActivity() {
 
                 NavHost(
                     navController = navController,
-                    startDestination = NoctisRoutes.LIBRARY
+                    startDestination = NoctisRoutes.LIBRARY,
+                    enterTransition = {
+                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 12 }
+                    },
+                    exitTransition = {
+                        fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                    },
+                    popEnterTransition = {
+                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                    },
+                    popExitTransition = {
+                        fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 }
+                    }
                 ) {
                     composable(NoctisRoutes.LIBRARY) {
                         val factory = remember { NoctisViewModelFactory(repository) }

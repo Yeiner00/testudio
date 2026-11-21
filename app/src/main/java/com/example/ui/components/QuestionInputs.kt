@@ -1,8 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.QuestionPayload
 import com.example.data.model.UserAnswer
+import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CobaltAccent
 import com.example.ui.theme.CobaltBorder
 import com.example.ui.theme.CobaltSoft
@@ -92,12 +93,12 @@ fun SingleChoiceInput(
 
             val bg by animateColorAsState(
                 targetValue = targetBg,
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 label = "single_bg"
             )
             val border by animateColorAsState(
                 targetValue = targetBorder,
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 label = "single_border"
             )
             val contentAlpha = if (isEvaluated && !isCorrectOption && !isChosen) 0.55f else 1f
@@ -136,7 +137,7 @@ fun SingleChoiceInput(
                         Text(
                             text = letter,
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                            color = if (isEvaluated && (isCorrectOption || isChosen)) SurfaceWhite else InkPrimary
+                            color = if (isEvaluated && (isCorrectOption || isChosen)) BackgroundPaper else InkPrimary
                         )
                     }
 
@@ -195,6 +196,7 @@ fun TrueFalseInput(
                     isChosen -> WrongRedBg
                     else -> SurfaceWhite
                 },
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 label = "tf_bg"
             )
             val border by animateColorAsState(
@@ -205,6 +207,7 @@ fun TrueFalseInput(
                     isChosen -> WrongRedBorder
                     else -> HairlineBorder
                 },
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 label = "tf_border"
             )
 
@@ -279,8 +282,16 @@ fun MultipleChoiceInput(
                 else -> HairlineBorder
             }
 
-            val bg by animateColorAsState(targetValue = targetBg, label = "mc_bg")
-            val border by animateColorAsState(targetValue = targetBorder, label = "mc_border")
+            val bg by animateColorAsState(
+                targetValue = targetBg,
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                label = "mc_bg"
+            )
+            val border by animateColorAsState(
+                targetValue = targetBorder,
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                label = "mc_border"
+            )
 
             Surface(
                 onClick = { if (!isEvaluated) onToggle(index) },
@@ -357,7 +368,9 @@ fun MatchingInput(
     val pairMap = currentAnswer?.leftToRightIndex.orEmpty()
 
     // Reverse lookup: original right index -> assigned left index (1-based badge)
-    val rightToLeftMap = pairMap.entries.associate { it.value to it.key }
+    val rightToLeftMap = remember(pairMap) {
+        pairMap.entries.associate { it.value to it.key }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -408,6 +421,7 @@ fun MatchingInput(
                             assignedRight != null -> CobaltSoft.copy(alpha = 0.45f)
                             else -> SurfaceWhite
                         },
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
                         label = "match_left_bg"
                     )
                     val border by animateColorAsState(
@@ -418,6 +432,7 @@ fun MatchingInput(
                             assignedRight != null -> CobaltBorder
                             else -> HairlineBorder
                         },
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
                         label = "match_left_border"
                     )
 
@@ -462,7 +477,7 @@ fun MatchingInput(
                                         text = "${leftIdx + 1}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (assignedRight != null || isSelectedForPairing || isEvaluated) {
-                                            SurfaceWhite
+                                            BackgroundPaper
                                         } else {
                                             InkPrimary
                                         }
@@ -505,6 +520,7 @@ fun MatchingInput(
                             linkedLeftIdx != null -> CobaltSoft.copy(alpha = 0.5f)
                             else -> SurfaceWhite
                         },
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
                         label = "match_right_bg"
                     )
                     val border by animateColorAsState(
@@ -515,6 +531,7 @@ fun MatchingInput(
                             activeLeftIndex != null -> CobaltAccent.copy(alpha = 0.5f)
                             else -> HairlineBorder
                         },
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
                         label = "match_right_border"
                     )
 
@@ -560,7 +577,7 @@ fun MatchingInput(
                                     Text(
                                         text = "${linkedLeftIdx + 1}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = SurfaceWhite
+                                        color = BackgroundPaper
                                     )
                                 }
                             } else {

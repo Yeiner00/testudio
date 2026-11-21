@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import com.example.data.local.DeckDao
 import com.example.data.local.DeckEntity
 import com.example.data.local.DeckWithStats
@@ -13,14 +14,18 @@ import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
 import com.example.domain.JsonDeckImporter
 import com.example.domain.SpacedRepetitionEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+@Immutable
 data class DeckDetails(
     val deckTitle: String,
     val deckDescription: String,
@@ -37,6 +42,15 @@ class QuizRepository(
     private val _isSeeded = MutableStateFlow(false)
     val isSeeded: StateFlow<Boolean> = _isSeeded.asStateFlow()
 
+    fun observeDecksCount(): Flow<Int> =
+        deckDao.observeDecksCount()
+
+    fun observeDecksWithStatsPaged(
+        nowMillis: Long = System.currentTimeMillis(),
+        limit: Int
+    ): Flow<List<DeckWithStats>> =
+        deckDao.observeDecksWithStatsPaged(nowMillis, limit)
+
     fun observeDecksWithStats(nowMillis: Long = System.currentTimeMillis()): Flow<List<DeckWithStats>> =
         deckDao.observeDecksWithStats(nowMillis)
 
@@ -44,9 +58,9 @@ class QuizRepository(
         deckDao.observeDeck(deckId)
 
     fun observeQuestionsForDeck(deckId: Long): Flow<List<StudyQuestion>> =
-        questionDao.observeQuestionsForDeck(deckId).map { list ->
-            list.map { it.toDomain() }
-        }
+        questionDao.observeQuestionsForDeck(deckId)
+            .map { list -> list.map { it.toDomain() } }
+            .flowOn(Dispatchers.Default)
 
     fun observeDeckDetails(deckId: Long): Flow<DeckDetails> = combine(
         deckDao.observeDeck(deckId),
@@ -68,19 +82,56 @@ class QuizRepository(
             averagePercent = averagePercent,
             mostFailedQuestions = SpacedRepetitionEngine.rankMostFailedQuestions(domainQuestions)
         )
-    }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun ensurePreloadedDecksSeeded(context: Context) {
-        val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("preloaded_decks_seeded_v1", false)) {
+        val alreadySeeded = withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
+            prefs.getBoolean("preloaded_decks_seeded_v1", false)
+        }
+        if (alreadySeeded) {
             _isSeeded.value = true
             return
         }
 
         val now = System.currentTimeMillis()
-        importDeckFromJson(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON, now - 1_000L)
-        importDeckFromJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON, now)
-        prefs.edit().putBoolean("preloaded_decks_seeded_v1", true).apply()
+        val parsedPairs = withContext(Dispatchers.Default) {
+            listOf(
+                JsonDeckImporter.parseDeck(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON).getOrNull() to (now - 1_000L),
+                JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrNull() to now
+            ).mapNotNull { (parsed, createdAt) ->
+                parsed?.let { deckData ->
+                    val deckEntity = DeckEntity(
+                        title = deckData.title,
+                        description = deckData.description,
+                        createdAt = createdAt,
+                        questionLimit = 10
+                    )
+                    deckEntity to { createdDeckId: Long ->
+                        deckData.questions.map { q ->
+                            QuestionEntity(
+                                deckId = createdDeckId,
+                                type = q.type.storageKey,
+                                prompt = q.prompt,
+                                payloadJson = q.payloadJson,
+                                explanation = q.explanation,
+                                nextReviewAt = createdAt
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        withContext(Dispatchers.IO) {
+            if (parsedPairs.isNotEmpty()) {
+                questionDao.insertMultipleDecksWithQuestions(deckDao, parsedPairs)
+            }
+            context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("preloaded_decks_seeded_v1", true)
+                .commit()
+        }
         _isSeeded.value = true
     }
 
@@ -88,86 +139,93 @@ class QuizRepository(
         deckId: Long,
         nowMillis: Long = System.currentTimeMillis()
     ): DeckLaunchResult {
-        val deck = deckDao.getDeckById(deckId)
-        val limit = deck?.questionLimit ?: 10
-        val activeQuestions = questionDao.getQuestionsForDeck(deckId).filter { it.isIncluded }
-        if (activeQuestions.isEmpty()) {
-            return DeckLaunchResult.NoActiveQuestions
+        val (limit, allQuestions) = withContext(Dispatchers.IO) {
+            val deck = deckDao.getDeckById(deckId)
+            val questions = questionDao.getQuestionsForDeck(deckId)
+            (deck?.questionLimit ?: 10) to questions
         }
-        val dueQuestions = activeQuestions.filter { it.nextReviewAt <= nowMillis }
-        if (dueQuestions.isNotEmpty()) {
-            val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(dueQuestions, limit)
-            return DeckLaunchResult.Ready(selected.map { it.id })
+        return withContext(Dispatchers.Default) {
+            val activeQuestions = allQuestions.filter { it.isIncluded }
+            if (activeQuestions.isEmpty()) {
+                return@withContext DeckLaunchResult.NoActiveQuestions
+            }
+            val dueQuestions = activeQuestions.filter { it.nextReviewAt <= nowMillis }
+            if (dueQuestions.isNotEmpty()) {
+                val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(dueQuestions, limit)
+                return@withContext DeckLaunchResult.Ready(selected.map { it.id })
+            }
+            val earliestNext = activeQuestions.minOf { it.nextReviewAt }
+            val fallbackSelected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(activeQuestions, limit)
+            DeckLaunchResult.InCooldown(
+                deckId = deckId,
+                activeQuestionIds = fallbackSelected.map { it.id },
+                nextAvailableInText = SpacedRepetitionEngine.formatCooldownRemaining(earliestNext, nowMillis)
+            )
         }
-        val earliestNext = activeQuestions.minOf { it.nextReviewAt }
-        val fallbackSelected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(activeQuestions, limit)
-        return DeckLaunchResult.InCooldown(
-            deckId = deckId,
-            activeQuestionIds = fallbackSelected.map { it.id },
-            nextAvailableInText = SpacedRepetitionEngine.formatCooldownRemaining(earliestNext, nowMillis)
-        )
     }
 
-    suspend fun updateDeckQuestionLimit(deckId: Long, limit: Int) {
+    suspend fun updateDeckQuestionLimit(deckId: Long, limit: Int) = withContext(Dispatchers.IO) {
         deckDao.updateQuestionLimit(deckId, limit.coerceAtLeast(1))
     }
 
-    suspend fun getDeckTitle(deckId: Long): String {
-        return deckDao.getDeckById(deckId)?.title.orEmpty()
+    suspend fun getDeckTitle(deckId: Long): String = withContext(Dispatchers.IO) {
+        deckDao.getDeckById(deckId)?.title.orEmpty()
     }
 
     suspend fun importDeckFromJson(
         rawJson: String,
         nowMillis: Long = System.currentTimeMillis()
-    ): Result<Pair<Long, Int>> {
-        val parsed = JsonDeckImporter.parseDeck(rawJson).getOrElse { return Result.failure(it) }
+    ): Result<Pair<Long, Int>> = withContext(Dispatchers.Default) {
+        val parsed = JsonDeckImporter.parseDeck(rawJson).getOrElse { return@withContext Result.failure(it) }
         val deck = DeckEntity(
             title = parsed.title,
             description = parsed.description,
             createdAt = nowMillis,
             questionLimit = 10
         )
-        val deckId = questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
-            parsed.questions.map { q ->
-                QuestionEntity(
-                    deckId = createdDeckId,
-                    type = q.type.storageKey,
-                    prompt = q.prompt,
-                    payloadJson = q.payloadJson,
-                    explanation = q.explanation,
-                    nextReviewAt = nowMillis
-                )
+        val deckId = withContext(Dispatchers.IO) {
+            questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
+                parsed.questions.map { q ->
+                    QuestionEntity(
+                        deckId = createdDeckId,
+                        type = q.type.storageKey,
+                        prompt = q.prompt,
+                        payloadJson = q.payloadJson,
+                        explanation = q.explanation,
+                        nextReviewAt = nowMillis
+                    )
+                }
             }
         }
-        return Result.success(deckId to parsed.questions.size)
+        Result.success(deckId to parsed.questions.size)
     }
 
-    suspend fun deleteDeck(deckId: Long) {
+    suspend fun deleteDeck(deckId: Long) = withContext(Dispatchers.IO) {
         deckDao.deleteDeckById(deckId)
     }
 
-    suspend fun setQuestionIncluded(questionId: Long, included: Boolean) {
+    suspend fun setQuestionIncluded(questionId: Long, included: Boolean) = withContext(Dispatchers.IO) {
         questionDao.setQuestionIncluded(questionId, included)
     }
 
-    suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean) {
+    suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean) = withContext(Dispatchers.IO) {
         if (questionIds.isNotEmpty()) {
             questionDao.setQuestionsIncluded(questionIds, included)
         }
     }
 
-    suspend fun getQuestionsByIds(ids: List<Long>): List<StudyQuestion> {
-        if (ids.isEmpty()) return emptyList()
+    suspend fun getQuestionsByIds(ids: List<Long>): List<StudyQuestion> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyList()
         val byId = questionDao.getQuestionsByIds(ids).associateBy { it.id }
-        return ids.mapNotNull { byId[it]?.toDomain() }
+        ids.mapNotNull { byId[it]?.toDomain() }
     }
 
     suspend fun recordAnswer(
         questionId: Long,
         isCorrect: Boolean,
         nowMillis: Long = System.currentTimeMillis()
-    ) {
-        val existing = questionDao.getQuestionById(questionId) ?: return
+    ) = withContext(Dispatchers.IO) {
+        val existing = questionDao.getQuestionById(questionId) ?: return@withContext
         val updated = SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
         questionDao.updateQuestion(updated)
     }
@@ -175,7 +233,7 @@ class QuizRepository(
     suspend fun resetDeckCooldowns(
         deckId: Long,
         nowMillis: Long = System.currentTimeMillis()
-    ) {
+    ) = withContext(Dispatchers.IO) {
         questionDao.resetCooldownsForDeck(deckId, nowMillis)
     }
 
@@ -184,8 +242,8 @@ class QuizRepository(
         totalQuestions: Int,
         correctCount: Int,
         nowMillis: Long = System.currentTimeMillis()
-    ) {
-        val deck = deckDao.getDeckById(deckId) ?: return
+    ) = withContext(Dispatchers.IO) {
+        val deck = deckDao.getDeckById(deckId) ?: return@withContext
         studySessionDao.insertSession(
             StudySessionEntity(
                 deckId = deckId,

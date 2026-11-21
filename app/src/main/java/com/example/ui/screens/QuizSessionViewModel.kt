@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.EvaluationResult
@@ -9,18 +10,23 @@ import com.example.data.model.StudyQuestion
 import com.example.data.model.UserAnswer
 import com.example.data.repository.QuizRepository
 import com.example.domain.QuizEvaluator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@Immutable
 data class AnsweredRecord(
     val question: StudyQuestion,
     val userAnswer: UserAnswer,
-    val evaluation: EvaluationResult
+    val evaluation: EvaluationResult,
+    val revealed: Boolean = true
 )
 
+@Immutable
 data class QuizSessionUiState(
     val isLoading: Boolean = true,
     val deckTitle: String = "",
@@ -29,17 +35,16 @@ data class QuizSessionUiState(
     val shuffledRightIndicesByQuestionId: Map<Long, List<Int>> = emptyMap(),
     val currentAnswer: UserAnswer? = null,
     val currentEvaluation: EvaluationResult? = null,
+    val isSubmitting: Boolean = false,
     val records: List<AnsweredRecord> = emptyList(),
+    val correctCount: Int = 0,
+    val wrongCount: Int = 0,
+    val accuracyPercent: Int = 0,
+    val missedRecords: List<AnsweredRecord> = emptyList(),
     val isCompleted: Boolean = false
 ) {
     val currentQuestion: StudyQuestion? get() = questions.getOrNull(currentIndex)
     val totalCount: Int get() = questions.size
-    val correctCount: Int get() = records.count { it.evaluation.isCorrect }
-    val wrongCount: Int get() = records.count { !it.evaluation.isCorrect }
-    val accuracyPercent: Int
-        get() = if (records.isEmpty()) 0 else (correctCount * 100) / records.size
-    val missedRecords: List<AnsweredRecord>
-        get() = records.filter { !it.evaluation.isCorrect }
 }
 
 class QuizSessionViewModel(
@@ -63,19 +68,21 @@ class QuizSessionViewModel(
         }
     }
 
-    private fun startWithQuestions(title: String, loaded: List<StudyQuestion>) {
-        val shuffledMap = buildMap<Long, List<Int>> {
-            loaded.forEach { q ->
-                if (q.payload is QuestionPayload.Matching) {
-                    val indices = q.payload.pairs.indices.toList()
-                    val shuffled = if (indices.size > 1) {
-                        var candidate = indices.shuffled()
-                        if (candidate == indices) {
-                            candidate = indices.drop(1) + indices.first()
-                        }
-                        candidate
-                    } else indices
-                    put(q.id, shuffled)
+    private suspend fun startWithQuestions(title: String, loaded: List<StudyQuestion>) {
+        val shuffledMap = withContext(Dispatchers.Default) {
+            buildMap<Long, List<Int>> {
+                loaded.forEach { q ->
+                    if (q.payload is QuestionPayload.Matching) {
+                        val indices = q.payload.pairs.indices.toList()
+                        val shuffled = if (indices.size > 1) {
+                            var candidate = indices.shuffled()
+                            if (candidate == indices) {
+                                candidate = indices.drop(1) + indices.first()
+                            }
+                            candidate
+                        } else indices
+                        put(q.id, shuffled)
+                    }
                 }
             }
         }
@@ -87,38 +94,43 @@ class QuizSessionViewModel(
             shuffledRightIndicesByQuestionId = shuffledMap,
             currentAnswer = null,
             currentEvaluation = null,
+            isSubmitting = false,
             records = emptyList(),
+            correctCount = 0,
+            wrongCount = 0,
+            accuracyPercent = 0,
+            missedRecords = emptyList(),
             isCompleted = loaded.isEmpty()
         )
     }
 
     fun selectSingleChoice(index: Int) {
-        if (_uiState.value.currentEvaluation != null) return
-        val answer = UserAnswer.SingleChoice(index)
-        _uiState.update { it.copy(currentAnswer = answer) }
-        submitCurrentAnswer(answer)
+        val state = _uiState.value
+        if (state.currentEvaluation != null || state.isSubmitting) return
+        _uiState.update { it.copy(currentAnswer = UserAnswer.SingleChoice(index)) }
     }
 
     fun selectTrueFalse(value: Boolean) {
-        if (_uiState.value.currentEvaluation != null) return
-        val answer = UserAnswer.TrueFalse(value)
-        _uiState.update { it.copy(currentAnswer = answer) }
-        submitCurrentAnswer(answer)
+        val state = _uiState.value
+        if (state.currentEvaluation != null || state.isSubmitting) return
+        _uiState.update { it.copy(currentAnswer = UserAnswer.TrueFalse(value)) }
     }
 
     fun toggleMultipleChoice(index: Int) {
-        if (_uiState.value.currentEvaluation != null) return
-        _uiState.update { state ->
-            val currentSet = (state.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices ?: emptySet()
+        val state = _uiState.value
+        if (state.currentEvaluation != null || state.isSubmitting) return
+        _uiState.update { current ->
+            val currentSet = (current.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices ?: emptySet()
             val updated = if (index in currentSet) currentSet - index else currentSet + index
-            state.copy(currentAnswer = UserAnswer.MultipleChoice(updated))
+            current.copy(currentAnswer = UserAnswer.MultipleChoice(updated))
         }
     }
 
     fun updateMatchingPair(leftIndex: Int, rightOriginalIndex: Int?) {
-        if (_uiState.value.currentEvaluation != null) return
-        _uiState.update { state ->
-            val currentMap = (state.currentAnswer as? UserAnswer.Matching)?.leftToRightIndex.orEmpty().toMutableMap()
+        val state = _uiState.value
+        if (state.currentEvaluation != null || state.isSubmitting) return
+        _uiState.update { current ->
+            val currentMap = (current.currentAnswer as? UserAnswer.Matching)?.leftToRightIndex.orEmpty().toMutableMap()
             if (rightOriginalIndex == null) {
                 currentMap.remove(leftIndex)
             } else {
@@ -128,31 +140,91 @@ class QuizSessionViewModel(
                 }
                 currentMap[leftIndex] = rightOriginalIndex
             }
-            state.copy(currentAnswer = UserAnswer.Matching(currentMap))
+            current.copy(currentAnswer = UserAnswer.Matching(currentMap))
         }
     }
 
-    fun submitAnswer() {
-        val state = _uiState.value
-        val answer = state.currentAnswer ?: return
-        if (state.currentEvaluation != null) return
-        submitCurrentAnswer(answer)
+    fun revealAnswer() {
+        evaluateAndHandle(advanceImmediately = false)
     }
 
-    private fun submitCurrentAnswer(answer: UserAnswer) {
+    fun continueWithoutFeedback() {
+        evaluateAndHandle(advanceImmediately = true)
+    }
+
+    private fun evaluateAndHandle(advanceImmediately: Boolean) {
+        if (!canSubmitCurrent()) return
         val state = _uiState.value
         val question = state.currentQuestion ?: return
-        val evaluation = QuizEvaluator.evaluate(question, answer)
+        val answer = state.currentAnswer ?: return
 
-        _uiState.update {
-            it.copy(
-                currentEvaluation = evaluation,
-                records = it.records + AnsweredRecord(question, answer, evaluation)
-            )
-        }
+        _uiState.update { it.copy(isSubmitting = true) }
 
         viewModelScope.launch {
+            val evaluation = withContext(Dispatchers.Default) {
+                QuizEvaluator.evaluate(question, answer)
+            }
+            var sessionSummaryToSave: Pair<Int, Int>? = null
+
+            _uiState.update { current ->
+                if (current.currentEvaluation != null || current.currentQuestion?.id != question.id) {
+                    return@update current.copy(isSubmitting = false)
+                }
+                val newRecord = AnsweredRecord(
+                    question = question,
+                    userAnswer = answer,
+                    evaluation = evaluation,
+                    revealed = !advanceImmediately
+                )
+                val updatedRecords = current.records + newRecord
+                val updatedCorrect = current.correctCount + if (evaluation.isCorrect) 1 else 0
+                val updatedWrong = current.wrongCount + if (evaluation.isCorrect) 0 else 1
+                val updatedMissed = if (evaluation.isCorrect) {
+                    current.missedRecords
+                } else {
+                    current.missedRecords + newRecord
+                }
+                val updatedAccuracy = if (updatedRecords.isEmpty()) 0 else (updatedCorrect * 100) / updatedRecords.size
+
+                if (advanceImmediately) {
+                    val nextIdx = current.currentIndex + 1
+                    val completed = nextIdx >= current.questions.size
+                    if (completed && updatedRecords.isNotEmpty()) {
+                        sessionSummaryToSave = updatedRecords.size to updatedCorrect
+                    }
+                    current.copy(
+                        currentIndex = if (completed) current.currentIndex else nextIdx,
+                        currentAnswer = null,
+                        currentEvaluation = null,
+                        isSubmitting = false,
+                        records = updatedRecords,
+                        correctCount = updatedCorrect,
+                        wrongCount = updatedWrong,
+                        accuracyPercent = updatedAccuracy,
+                        missedRecords = updatedMissed,
+                        isCompleted = completed
+                    )
+                } else {
+                    current.copy(
+                        currentEvaluation = evaluation,
+                        isSubmitting = false,
+                        records = updatedRecords,
+                        correctCount = updatedCorrect,
+                        wrongCount = updatedWrong,
+                        accuracyPercent = updatedAccuracy,
+                        missedRecords = updatedMissed
+                    )
+                }
+            }
+
             repository.recordAnswer(question.id, evaluation.isCorrect)
+            sessionSummaryToSave?.let { (total, correct) ->
+                repository.saveStudySession(
+                    deckId = deckId,
+                    totalQuestions = total,
+                    correctCount = correct
+                )
+            }
         }
     }
 
@@ -166,7 +238,7 @@ class QuizSessionViewModel(
                     repository.saveStudySession(
                         deckId = deckId,
                         totalQuestions = state.records.size,
-                        correctCount = state.records.count { it.evaluation.isCorrect }
+                        correctCount = state.correctCount
                     )
                 }
             }
@@ -194,7 +266,7 @@ class QuizSessionViewModel(
     fun canSubmitCurrent(): Boolean {
         val state = _uiState.value
         val question = state.currentQuestion ?: return false
-        if (state.currentEvaluation != null) return false
+        if (state.currentEvaluation != null || state.isSubmitting) return false
         return when (question.type) {
             QuestionType.MULTIPLE_CHOICE -> {
                 val chosen = (state.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices

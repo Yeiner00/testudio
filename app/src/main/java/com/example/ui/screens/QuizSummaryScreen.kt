@@ -1,13 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -258,70 +254,62 @@ fun QuizSummaryScreen(
                         }
                     }
                 } else {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { showDetails = !showDetails },
-                                shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, HairlineBorder),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("view_details_button")
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (showDetails) R.string.action_hide_details else R.string.action_view_details
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = InkPrimary
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = if (showDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = null,
-                                    tint = InkPrimary
-                                )
-                            }
+                    item(key = "toggle_details_button") {
+                        OutlinedButton(
+                            onClick = { showDetails = !showDetails },
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("view_details_button")
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (showDetails) R.string.action_hide_details else R.string.action_view_details
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = InkPrimary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = if (showDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        }
+                    }
 
-                            AnimatedVisibility(
-                                visible = showDetails,
-                                enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-                                exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
+                    if (showDetails) {
+                        items(uiState.missedRecords, key = { it.question.id }) { record ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.dp, HairlineBorder),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    uiState.missedRecords.forEach { record ->
-                                        Surface(
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = SurfaceWhite,
-                                            border = BorderStroke(1.dp, HairlineBorder),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = record.question.prompt,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = InkPrimary
-                                                )
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.matching_correct_pair,
-                                                        record.evaluation.correctSummary
-                                                    ),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = CorrectGreen
-                                                )
-                                                Text(
-                                                    text = record.evaluation.explanation,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = InkSecondary
-                                                )
-                                            }
-                                        }
-                                    }
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = record.question.prompt,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = InkPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.matching_correct_pair,
+                                            record.evaluation.correctSummary
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = CorrectGreen
+                                    )
+                                    Text(
+                                        text = record.evaluation.explanation,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = InkSecondary
+                                    )
                                 }
                             }
                         }
@@ -335,7 +323,7 @@ fun QuizSummaryScreen(
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = InkPrimary,
-                                contentColor = SurfaceWhite
+                                contentColor = BackgroundPaper
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -45,6 +49,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -80,7 +85,23 @@ fun DeckPrepScreen(
     onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val shouldLoadMoreQuestions by remember(uiState.hasMoreQuestions, uiState.visibleQuestions.size) {
+        derivedStateOf {
+            if (!uiState.hasMoreQuestions) return@derivedStateOf false
+            val layoutInfo = listState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= (layoutInfo.totalItemsCount - 5).coerceAtLeast(0)
+        }
+    }
+
+    LaunchedEffect(shouldLoadMoreQuestions) {
+        if (shouldLoadMoreQuestions) {
+            viewModel.loadMoreQuestions()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshNow()
@@ -157,6 +178,7 @@ fun DeckPrepScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp),
@@ -173,7 +195,7 @@ fun DeckPrepScreen(
                         ) {
                             PrepFilterChip(
                                 selected = uiState.availabilityFilter == AvailabilityFilter.ALL,
-                                label = stringResource(R.string.filter_all, uiState.allQuestions.size),
+                                label = stringResource(R.string.filter_all, uiState.totalCount),
                                 testTag = "filter_all_chip",
                                 onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.ALL) }
                             )
@@ -219,7 +241,7 @@ fun DeckPrepScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${stringResource(R.string.prep_select_questions)} (${uiState.activeCount}/${uiState.allQuestions.size})",
+                                text = "${stringResource(R.string.prep_select_questions)} (${uiState.activeCount}/${uiState.totalCount})",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = InkPrimary
                             )
@@ -268,13 +290,33 @@ fun DeckPrepScreen(
                     }
                 } else {
                     itemsIndexed(uiState.visibleQuestions, key = { _, q -> q.id }) { index, question ->
+                        val onToggle = remember(question.id, question.isIncluded) {
+                            { viewModel.toggleQuestionIncluded(question) }
+                        }
                         SelectableQuestionCard(
                             questionNumber = index + 1,
                             question = question,
                             isSelected = question.isIncluded,
                             nowMillis = uiState.nowMillis,
-                            onToggle = { viewModel.toggleQuestionIncluded(question) }
+                            onToggle = onToggle
                         )
+                    }
+
+                    if (uiState.hasMoreQuestions) {
+                        item(key = "questions_loading_more") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = InkSecondary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -300,7 +342,7 @@ private fun PrepFilterChip(
         },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = InkPrimary,
-            selectedLabelColor = SurfaceWhite,
+            selectedLabelColor = BackgroundPaper,
             containerColor = SurfaceWhite,
             labelColor = InkSecondary
         ),
@@ -324,15 +366,19 @@ private fun SelectableQuestionCard(
 ) {
     val bg by animateColorAsState(
         targetValue = if (isSelected) CobaltSoft else SurfaceWhite,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "prep_card_bg"
     )
     val border by animateColorAsState(
         targetValue = if (isSelected) CobaltBorder else HairlineBorder,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "prep_card_border"
     )
 
-    val isDue = question.isDue(nowMillis)
-    val remainingText = SpacedRepetitionEngine.formatCooldownRemaining(question.nextReviewAt, nowMillis)
+    val isDue = remember(question.nextReviewAt, nowMillis) { question.isDue(nowMillis) }
+    val remainingText = remember(question.nextReviewAt, nowMillis) {
+        SpacedRepetitionEngine.formatCooldownRemaining(question.nextReviewAt, nowMillis)
+    }
 
     Surface(
         onClick = onToggle,

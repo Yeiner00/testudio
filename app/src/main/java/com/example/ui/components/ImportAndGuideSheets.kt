@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.JsonDeckImporter
+import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CobaltAccent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
@@ -76,6 +81,7 @@ fun ImportDeckModalSheet(
     onImportRawJson: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pastedJson by remember { mutableStateOf("") }
     var fileReadError by remember { mutableStateOf<String?>(null) }
@@ -86,13 +92,18 @@ fun ImportDeckModalSheet(
         if (uri != null) {
             fileReadError = null
             onClearError()
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("No se pudo abrir el archivo.")
-            }.fold(
-                onSuccess = { content -> onImportRawJson(content) },
-                onFailure = { err -> fileReadError = err.message ?: "Error al leer el archivo." }
-            )
+            coroutineScope.launch {
+                val readResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("No se pudo abrir el archivo.")
+                    }
+                }
+                readResult.fold(
+                    onSuccess = { content -> onImportRawJson(content) },
+                    onFailure = { err -> fileReadError = err.message ?: "Error al leer el archivo." }
+                )
+            }
         }
     }
 
@@ -231,7 +242,7 @@ fun ImportDeckModalSheet(
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = InkPrimary,
-                    contentColor = SurfaceWhite
+                    contentColor = BackgroundPaper
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

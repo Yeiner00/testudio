@@ -1,11 +1,13 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +81,7 @@ import com.example.ui.theme.CobaltAccent
 import com.example.ui.theme.CobaltBorder
 import com.example.ui.theme.CobaltSoft
 import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.SurfaceMuted
@@ -90,6 +96,7 @@ fun LibraryScreen(
     onOpenDetails: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
@@ -97,8 +104,19 @@ fun LibraryScreen(
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshNow()
+    val shouldLoadMoreDecks by remember(uiState.hasMoreDecks, uiState.decks.size) {
+        derivedStateOf {
+            if (!uiState.hasMoreDecks) return@derivedStateOf false
+            val layoutInfo = listState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= (layoutInfo.totalItemsCount - 3).coerceAtLeast(0)
+        }
+    }
+
+    LaunchedEffect(shouldLoadMoreDecks) {
+        if (shouldLoadMoreDecks) {
+            viewModel.loadMoreDecks()
+        }
     }
 
     LaunchedEffect(uiState.snackbarMessage) {
@@ -120,59 +138,87 @@ fun LibraryScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 640.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .widthIn(max = 640.dp)
             ) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.noctisquiz_icon_fg_1795220747832),
-                            contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                        )
-                        Text(
-                            text = stringResource(R.string.library_title),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = InkPrimary
-                        )
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_testudio_mark),
+                        contentDescription = stringResource(R.string.app_name),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .border(1.dp, HairlineBorderStrong, RoundedCornerShape(11.dp))
+                    )
+                    Text(
+                        text = stringResource(R.string.library_title),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = InkPrimary
+                    )
                 }
 
-                if (!uiState.isLoading && uiState.decks.isEmpty()) {
-                    item {
-                        EmptyLibraryMinimalCard()
-                    }
-                } else if (uiState.decks.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = !uiState.isLoading,
+                    enter = fadeIn(tween(durationMillis = 260, easing = FastOutSlowInEasing)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (uiState.decks.isEmpty()) {
+                            item {
+                                EmptyLibraryMinimalCard()
+                            }
+                        } else {
                     items(uiState.decks, key = { it.id }) { deck ->
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn() + slideInVertically { it / 8 }
-                        ) {
-                            DeckCard(
-                                deck = deck,
-                                onCardClick = {
-                                    viewModel.onDeckCardClicked(
-                                        deckId = deck.id,
-                                        noActiveMessage = noActiveMessage,
-                                        onLaunchQuiz = onStartQuiz
-                                    )
-                                },
-                                onSelectCountClick = { deckPendingLimitPicker = deck },
-                                onEditClick = { onEditDeck(deck.id) },
-                                onDetailsClick = { onOpenDetails(deck.id) },
-                                onDeleteClick = { deckPendingDelete = deck }
-                            )
+                        val onCardClick = remember(deck.id, noActiveMessage) {
+                            {
+                                viewModel.onDeckCardClicked(
+                                    deckId = deck.id,
+                                    noActiveMessage = noActiveMessage,
+                                    onLaunchQuiz = onStartQuiz
+                                )
+                            }
+                        }
+                        val onSelectCountClick = remember(deck) { { deckPendingLimitPicker = deck } }
+                        val onEditClick = remember(deck.id) { { onEditDeck(deck.id) } }
+                        val onDetailsClick = remember(deck.id) { { onOpenDetails(deck.id) } }
+                        val onDeleteClick = remember(deck) { { deckPendingDelete = deck } }
+
+                        DeckCard(
+                            deck = deck,
+                            onCardClick = onCardClick,
+                            onSelectCountClick = onSelectCountClick,
+                            onEditClick = onEditClick,
+                            onDetailsClick = onDetailsClick,
+                            onDeleteClick = onDeleteClick
+                        )
+                    }
+
+                    if (uiState.hasMoreDecks || uiState.isLoadingMore) {
+                        item(key = "decks_loading_more") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = InkSecondary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -190,7 +236,7 @@ fun LibraryScreen(
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = InkPrimary,
-                                contentColor = SurfaceWhite
+                                contentColor = BackgroundPaper
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -212,7 +258,7 @@ fun LibraryScreen(
                         OutlinedButton(
                             onClick = { showGuideSheet = true },
                             shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, HairlineBorder),
+                            border = BorderStroke(1.dp, HairlineBorderStrong),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -232,6 +278,8 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
+            }
                 }
             }
         }
@@ -441,7 +489,6 @@ private fun DeckCard(
         onClick = onCardClick,
         shape = MaterialTheme.shapes.large,
         color = SurfaceWhite,
-        shadowElevation = 3.dp,
         border = BorderStroke(1.dp, HairlineBorder),
         modifier = Modifier
             .fillMaxWidth()
@@ -593,7 +640,6 @@ private fun EmptyLibraryMinimalCard() {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = SurfaceWhite,
-        shadowElevation = 2.dp,
         border = BorderStroke(1.dp, HairlineBorder),
         modifier = Modifier.fillMaxWidth()
     ) {

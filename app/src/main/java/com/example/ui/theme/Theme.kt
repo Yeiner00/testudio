@@ -3,26 +3,25 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val NoctisLightColorScheme = lightColorScheme(
+private val NoctisOledColorScheme = darkColorScheme(
     primary = InkPrimary,
-    onPrimary = Color.White,
+    onPrimary = BackgroundPaper,
     primaryContainer = SurfaceMuted,
     onPrimaryContainer = InkPrimary,
     secondary = CobaltAccent,
-    onSecondary = Color.White,
+    onSecondary = BackgroundPaper,
     secondaryContainer = CobaltSoft,
     onSecondaryContainer = CobaltAccent,
     tertiary = CorrectGreen,
-    onTertiary = Color.White,
+    onTertiary = BackgroundPaper,
     tertiaryContainer = CorrectGreenBg,
     onTertiaryContainer = CorrectGreen,
     error = WrongRed,
-    onError = Color.White,
+    onError = BackgroundPaper,
     errorContainer = WrongRedBg,
     onErrorContainer = WrongRed,
     background = BackgroundPaper,
@@ -47,7 +46,7 @@ fun NoctisQuizTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = NoctisLightColorScheme,
+        colorScheme = NoctisOledColorScheme,
         typography = NoctisTypography,
         shapes = NoctisShapes,
         content = content

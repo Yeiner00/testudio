@@ -1,6 +1,7 @@
 package com.example.data.model
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import com.example.R
 
 enum class QuestionType(
@@ -19,47 +20,60 @@ enum class QuestionType(
     }
 }
 
+@Immutable
 data class MatchingPair(
     val left: String,
     val right: String
 )
 
+@Immutable
 sealed interface QuestionPayload {
+    @Immutable
     data class SingleChoice(
         val options: List<String>,
         val correctIndex: Int
     ) : QuestionPayload
 
+    @Immutable
     data class MultipleChoice(
         val options: List<String>,
         val correctIndices: List<Int>
     ) : QuestionPayload
 
+    @Immutable
     data class TrueFalse(
         val correctAnswer: Boolean
     ) : QuestionPayload
 
+    @Immutable
     data class Matching(
         val pairs: List<MatchingPair>
     ) : QuestionPayload
 }
 
+@Immutable
 sealed interface UserAnswer {
+    @Immutable
     data class SingleChoice(val selectedIndex: Int) : UserAnswer
+    @Immutable
     data class MultipleChoice(val selectedIndices: Set<Int>) : UserAnswer
+    @Immutable
     data class TrueFalse(val selectedAnswer: Boolean) : UserAnswer
     /**
      * Maps left pair index -> original right pair index chosen by the user.
      */
+    @Immutable
     data class Matching(val leftToRightIndex: Map<Int, Int>) : UserAnswer
 }
 
+@Immutable
 data class EvaluationResult(
     val isCorrect: Boolean,
     val correctSummary: String,
     val explanation: String
 )
 
+@Immutable
 data class StudyQuestion(
     val id: Long,
     val deckId: Long,

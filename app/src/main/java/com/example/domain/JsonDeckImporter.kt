@@ -5,7 +5,6 @@ import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 data class ParsedQuestion(
     val type: QuestionType,
@@ -22,9 +21,7 @@ data class ParsedDeck(
 
 object JsonDeckImporter {
 
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
+    private val moshi: Moshi = Moshi.Builder().build()
 
     private val mapType = Types.newParameterizedType(
         Map::class.java,

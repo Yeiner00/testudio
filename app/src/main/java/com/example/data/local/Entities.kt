@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -70,6 +71,7 @@ data class StudySessionEntity(
     val completedAt: Long
 )
 
+@Immutable
 data class DeckWithStats(
     val id: Long,
     val title: String,

@@ -3,9 +3,9 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,6 +81,7 @@ import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.CorrectGreenBg
 import com.example.ui.theme.CorrectGreenBorder
 import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -133,7 +135,7 @@ fun QuizSessionScreen(
     } else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = progressTarget,
-        animationSpec = tween(250),
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         label = "quiz_progress"
     )
 
@@ -203,64 +205,85 @@ fun QuizSessionScreen(
             }
         },
         bottomBar = {
-            val showCheckButton = evaluation == null &&
-                (question.type == QuestionType.MULTIPLE_CHOICE || question.type == QuestionType.MATCHING)
-            val showNextButton = evaluation != null
-
-            if (showCheckButton || showNextButton) {
-                Surface(
-                    color = SurfaceWhite,
-                    border = BorderStroke(1.dp, HairlineBorder)
+            val canSubmit = viewModel.canSubmitCurrent()
+            Surface(
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, HairlineBorder)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (showCheckButton) {
+                    if (evaluation == null) {
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.revealAnswer() },
+                                enabled = canSubmit,
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (canSubmit) HairlineBorderStrong else HairlineBorder
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("show_answer_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_show_answer),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (canSubmit) InkPrimary else InkSecondary.copy(alpha = 0.45f)
+                                )
+                            }
+
                             Button(
-                                onClick = { viewModel.submitAnswer() },
-                                enabled = viewModel.canSubmitCurrent(),
+                                onClick = { viewModel.continueWithoutFeedback() },
+                                enabled = canSubmit,
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = InkPrimary,
-                                    contentColor = SurfaceWhite
+                                    contentColor = BackgroundPaper
                                 ),
                                 modifier = Modifier
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth()
+                                    .weight(1f)
                                     .height(52.dp)
-                                    .testTag("check_answer_button")
+                                    .testTag("continue_blind_button")
                             ) {
                                 Text(
-                                    text = stringResource(R.string.action_check_answer),
+                                    text = stringResource(R.string.action_next_question),
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
-                        } else {
-                            val isLast = uiState.currentIndex >= uiState.totalCount - 1
-                            Button(
-                                onClick = { viewModel.nextQuestion() },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = InkPrimary,
-                                    contentColor = SurfaceWhite
+                        }
+                    } else {
+                        val isLast = uiState.currentIndex >= uiState.totalCount - 1
+                        Button(
+                            onClick = { viewModel.nextQuestion() },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = InkPrimary,
+                                contentColor = BackgroundPaper
+                            ),
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("next_question_button")
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (isLast) R.string.action_finish_quiz else R.string.action_next_question
                                 ),
-                                modifier = Modifier
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth()
-                                    .height(52.dp)
-                                    .testTag("next_question_button")
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (isLast) R.string.action_finish_quiz else R.string.action_next_question
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
                     }
                 }
@@ -274,16 +297,45 @@ fun QuizSessionScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             AnimatedContent(
-                targetState = question.id to uiState.currentIndex,
+                targetState = question.id,
                 transitionSpec = {
-                    (slideInHorizontally(tween(220)) { it / 6 } + fadeIn(tween(200)))
-                        .togetherWith(slideOutHorizontally(tween(180)) { -it / 6 } + fadeOut(tween(150)))
+                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 } +
+                        fadeIn(tween(260, easing = FastOutSlowInEasing)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 12 } +
+                                fadeOut(tween(200, easing = FastOutSlowInEasing))
+                        )
                 },
                 label = "question_card_transition",
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
-            ) { _ ->
+            ) { targetQuestionId ->
+                val isActiveSlot = targetQuestionId == question.id
+                val slotQuestion = if (isActiveSlot) {
+                    question
+                } else {
+                    remember(targetQuestionId, uiState.questions) {
+                        uiState.questions.firstOrNull { it.id == targetQuestionId }
+                    } ?: return@AnimatedContent
+                }
+                val slotIndex = if (isActiveSlot) {
+                    uiState.currentIndex
+                } else {
+                    remember(targetQuestionId, uiState.questions) {
+                        uiState.questions.indexOfFirst { it.id == targetQuestionId }.coerceAtLeast(0)
+                    }
+                }
+                val slotRecord = if (!isActiveSlot) {
+                    uiState.records.lastOrNull { it.question.id == targetQuestionId }
+                } else null
+                val slotAnswer = if (isActiveSlot) uiState.currentAnswer else slotRecord?.userAnswer
+                val slotEvaluation = if (isActiveSlot) {
+                    evaluation
+                } else {
+                    slotRecord?.takeIf { it.revealed }?.evaluation
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -300,14 +352,14 @@ fun QuizSessionScreen(
                             color = SurfaceMuted
                         ) {
                             Text(
-                                text = stringResource(question.type.labelRes),
+                                text = stringResource(slotQuestion.type.labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = InkSecondary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
 
-                        if (question.payload is QuestionPayload.MultipleChoice) {
+                        if (slotQuestion.payload is QuestionPayload.MultipleChoice) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = CobaltSoft
@@ -315,7 +367,7 @@ fun QuizSessionScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.multiple_choice_select_count,
-                                        question.payload.correctIndices.size
+                                        slotQuestion.payload.correctIndices.size
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = CobaltAccent,
@@ -326,61 +378,61 @@ fun QuizSessionScreen(
                     }
 
                     Text(
-                        text = "${uiState.currentIndex + 1}. ${question.prompt}",
+                        text = "${slotIndex + 1}. ${slotQuestion.prompt}",
                         style = MaterialTheme.typography.headlineSmall,
                         color = InkPrimary
                     )
 
-                    when (val payload = question.payload) {
+                    when (val payload = slotQuestion.payload) {
                         is QuestionPayload.SingleChoice -> {
-                            val selected = (uiState.currentAnswer as? UserAnswer.SingleChoice)?.selectedIndex
+                            val selected = (slotAnswer as? UserAnswer.SingleChoice)?.selectedIndex
                             SingleChoiceInput(
                                 payload = payload,
                                 selectedIndex = selected,
-                                isEvaluated = evaluation != null,
+                                isEvaluated = slotEvaluation != null,
                                 onSelect = { viewModel.selectSingleChoice(it) }
                             )
                         }
 
                         is QuestionPayload.TrueFalse -> {
-                            val selected = (uiState.currentAnswer as? UserAnswer.TrueFalse)?.selectedAnswer
+                            val selected = (slotAnswer as? UserAnswer.TrueFalse)?.selectedAnswer
                             TrueFalseInput(
                                 payload = payload,
                                 selectedAnswer = selected,
-                                isEvaluated = evaluation != null,
+                                isEvaluated = slotEvaluation != null,
                                 onSelect = { viewModel.selectTrueFalse(it) }
                             )
                         }
 
                         is QuestionPayload.MultipleChoice -> {
-                            val selected = (uiState.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices
+                            val selected = (slotAnswer as? UserAnswer.MultipleChoice)?.selectedIndices
                                 ?: emptySet()
                             MultipleChoiceInput(
                                 payload = payload,
                                 selectedIndices = selected,
-                                isEvaluated = evaluation != null,
+                                isEvaluated = slotEvaluation != null,
                                 onToggle = { viewModel.toggleMultipleChoice(it) }
                             )
                         }
 
                         is QuestionPayload.Matching -> {
-                            val shuffledRight = uiState.shuffledRightIndicesByQuestionId[question.id]
+                            val shuffledRight = uiState.shuffledRightIndicesByQuestionId[slotQuestion.id]
                                 ?: payload.pairs.indices.toList()
                             MatchingInput(
                                 payload = payload,
                                 shuffledRightIndices = shuffledRight,
-                                currentAnswer = uiState.currentAnswer as? UserAnswer.Matching,
-                                isEvaluated = evaluation != null,
+                                currentAnswer = slotAnswer as? UserAnswer.Matching,
+                                isEvaluated = slotEvaluation != null,
                                 onPairChange = { left, right -> viewModel.updateMatchingPair(left, right) }
                             )
                         }
                     }
 
                     AnimatedVisibility(
-                        visible = evaluation != null,
-                        enter = expandVertically(tween(240)) + fadeIn(tween(220))
+                        visible = slotEvaluation != null,
+                        enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing))
                     ) {
-                        evaluation?.let { eval ->
+                        slotEvaluation?.let { eval ->
                             EvaluationFeedbackBox(evaluation = eval)
                         }
                     }

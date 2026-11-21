@@ -74,6 +74,7 @@
     <string name="label_true">Verdadero</string>
     <string name="label_false">Falso</string>
     <string name="action_check_answer">Comprobar respuesta</string>
+    <string name="action_show_answer">Mostrar</string>
     <string name="action_next_question">Continuar</string>
     <string name="action_finish_quiz">Ver resumen</string>
     <string name="feedback_correct_title">¡Respuesta correcta!</string>
