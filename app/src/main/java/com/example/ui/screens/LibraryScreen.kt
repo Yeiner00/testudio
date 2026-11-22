@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -62,6 +64,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -72,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -124,7 +128,8 @@ fun LibraryScreen(
     onStartQuiz: (deckId: Long, questionIds: List<Long>) -> Unit,
     onEditDeck: (Long) -> Unit,
     onOpenDetails: (Long) -> Unit,
-    onOpenDeckFlagged: (Long) -> Unit
+    onOpenDeckFlagged: (Long) -> Unit,
+    onExitApp: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -136,9 +141,33 @@ fun LibraryScreen(
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var pendingJsonToWrite by remember { mutableStateOf<String?>(null) }
+    var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
     val exportSuccessMessage = stringResource(R.string.export_json_success)
     val exportErrorMessage = stringResource(R.string.export_json_error)
+    val pressBackAgainMessage = stringResource(R.string.press_back_again_to_exit)
+
+    val hasBlockingOverlay = showImportSheet ||
+        showGuideSheet ||
+        deckPendingDelete != null ||
+        deckPendingLimitPicker != null ||
+        uiState.pendingCooldownLaunch != null
+
+    BackHandler(enabled = !hasBlockingOverlay) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastBackPressTimeMs <= 2_000L) {
+            onExitApp()
+        } else {
+            lastBackPressTimeMs = now
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    message = pressBackAgainMessage,
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")

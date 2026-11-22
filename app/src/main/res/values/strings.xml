@@ -44,6 +44,7 @@
     <string name="action_practice_anyway">Repasar de todas formas</string>
     <string name="action_close">Cerrar</string>
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
+    <string name="press_back_again_to_exit">Toca atrás otra vez para salir</string>
 
     <!-- Import & Guide -->
     <string name="import_sheet_title">Importar mazo JSON</string>
@@ -67,13 +68,14 @@
     <string name="filter_lapsed">Por reforzar (%1$d)</string>
     <string name="filter_flagged">Marcadas (%1$d)</string>
     <string name="type_all">Todos</string>
+    <string name="filter_type_all_label">Tipo: Todos</string>
     <string name="type_single">Opción única</string>
     <string name="type_multiple">Múltiple</string>
     <string name="type_multiple_with_count">Múltiple · marque %1$d</string>
     <string name="type_true_false">Falso / Verdadero</string>
     <string name="type_matching">Asocie</string>
-    <string name="action_select_visible">Activar visibles</string>
-    <string name="action_clear_selection">Desactivar visibles</string>
+    <string name="action_select_all">Marcar todo</string>
+    <string name="action_deselect_all">Desmarcar todo</string>
     <string name="action_reset_cooldowns">Reiniciar esperas</string>
     <string name="reset_cooldowns_done">Todas las preguntas están listas para practicar</string>
     <string name="status_ready_now">Lista ahora</string>

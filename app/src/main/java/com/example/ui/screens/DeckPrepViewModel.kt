@@ -35,8 +35,13 @@ data class DeckPrepUiState(
     val lapsedCount: Int = 0,
     val flaggedCount: Int = 0,
     val activeCount: Int = 0,
+    val filteredCount: Int = 0,
+    val filteredActiveCount: Int = 0,
     val snackbarMessage: String? = null
-)
+) {
+    val areAllFilteredSelected: Boolean
+        get() = filteredCount > 0 && filteredActiveCount == filteredCount
+}
 
 class DeckPrepViewModel(
     private val deckId: Long,
@@ -92,6 +97,8 @@ class DeckPrepViewModel(
             lapsedCount = lapsedQuestions.size,
             flaggedCount = flaggedQuestions.size,
             activeCount = questions.count { it.isIncluded },
+            filteredCount = filtered.size,
+            filteredActiveCount = filtered.count { it.isIncluded },
             snackbarMessage = params.snackbarMessage
         )
     }
@@ -134,8 +141,14 @@ class DeckPrepViewModel(
         }
     }
 
+    fun toggleFilteredIncluded() {
+        val selectAll = !uiState.value.areAllFilteredSelected
+        setVisibleIncluded(selectAll)
+    }
+
     fun setVisibleIncluded(included: Boolean) {
         val visibleIds = latestFilteredIds
+        if (visibleIds.isEmpty()) return
         viewModelScope.launch {
             repository.setQuestionsIncluded(visibleIds, included)
         }

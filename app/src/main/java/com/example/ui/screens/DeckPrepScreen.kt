@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -25,20 +25,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,9 +59,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +84,7 @@ import com.example.ui.theme.CorrectGreenBg
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SurfaceMuted
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarningAmber
@@ -188,62 +195,102 @@ fun DeckPrepScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PrepFilterChip(
-                                selected = uiState.availabilityFilter == AvailabilityFilter.ALL,
-                                label = stringResource(R.string.filter_all, uiState.totalCount),
-                                testTag = "filter_all_chip",
-                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.ALL) }
-                            )
-                            PrepFilterChip(
-                                selected = uiState.availabilityFilter == AvailabilityFilter.DUE,
-                                label = stringResource(R.string.filter_due, uiState.dueCount),
-                                testTag = "filter_due_chip",
-                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.DUE) }
-                            )
-                            PrepFilterChip(
-                                selected = uiState.availabilityFilter == AvailabilityFilter.LAPSED,
-                                label = stringResource(R.string.filter_lapsed, uiState.lapsedCount),
-                                testTag = "filter_lapsed_chip",
-                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.LAPSED) }
-                            )
-                            PrepFilterChip(
-                                selected = uiState.availabilityFilter == AvailabilityFilter.FLAGGED,
-                                label = stringResource(R.string.filter_flagged, uiState.flaggedCount),
-                                testTag = "filter_flagged_chip",
-                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.FLAGGED) }
-                            )
+                        var availabilityMenuExpanded by remember { mutableStateOf(false) }
+                        var typeMenuExpanded by remember { mutableStateOf(false) }
+
+                        val availabilityLabel = when (uiState.availabilityFilter) {
+                            AvailabilityFilter.ALL -> stringResource(R.string.filter_all, uiState.totalCount)
+                            AvailabilityFilter.DUE -> stringResource(R.string.filter_due, uiState.dueCount)
+                            AvailabilityFilter.LAPSED -> stringResource(R.string.filter_lapsed, uiState.lapsedCount)
+                            AvailabilityFilter.FLAGGED -> stringResource(R.string.filter_flagged, uiState.flaggedCount)
                         }
+                        val typeLabel = uiState.typeFilter?.let { stringResource(it.labelRes) }
+                            ?: stringResource(R.string.filter_type_all_label)
 
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PrepFilterChip(
-                                selected = uiState.typeFilter == null,
-                                label = stringResource(R.string.type_all),
-                                testTag = "type_all_chip",
-                                onClick = { viewModel.setTypeFilter(null) }
-                            )
-                            QuestionType.entries.forEach { qType ->
-                                PrepFilterChip(
-                                    selected = uiState.typeFilter == qType,
-                                    label = stringResource(qType.labelRes),
-                                    testTag = "type_${qType.storageKey}_chip",
-                                    onClick = { viewModel.setTypeFilter(qType) }
+                            FilterDropdownSelector(
+                                label = availabilityLabel,
+                                isActiveFilter = uiState.availabilityFilter != AvailabilityFilter.ALL,
+                                expanded = availabilityMenuExpanded,
+                                onExpandChange = { availabilityMenuExpanded = it },
+                                testTag = "availability_filter_dropdown",
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                FilterDropdownOption(
+                                    label = stringResource(R.string.filter_all, uiState.totalCount),
+                                    selected = uiState.availabilityFilter == AvailabilityFilter.ALL,
+                                    testTag = "filter_all_chip",
+                                    onClick = {
+                                        availabilityMenuExpanded = false
+                                        viewModel.setAvailabilityFilter(AvailabilityFilter.ALL)
+                                    }
                                 )
+                                FilterDropdownOption(
+                                    label = stringResource(R.string.filter_due, uiState.dueCount),
+                                    selected = uiState.availabilityFilter == AvailabilityFilter.DUE,
+                                    testTag = "filter_due_chip",
+                                    onClick = {
+                                        availabilityMenuExpanded = false
+                                        viewModel.setAvailabilityFilter(AvailabilityFilter.DUE)
+                                    }
+                                )
+                                FilterDropdownOption(
+                                    label = stringResource(R.string.filter_lapsed, uiState.lapsedCount),
+                                    selected = uiState.availabilityFilter == AvailabilityFilter.LAPSED,
+                                    testTag = "filter_lapsed_chip",
+                                    onClick = {
+                                        availabilityMenuExpanded = false
+                                        viewModel.setAvailabilityFilter(AvailabilityFilter.LAPSED)
+                                    }
+                                )
+                                FilterDropdownOption(
+                                    label = stringResource(R.string.filter_flagged, uiState.flaggedCount),
+                                    selected = uiState.availabilityFilter == AvailabilityFilter.FLAGGED,
+                                    testTag = "filter_flagged_chip",
+                                    onClick = {
+                                        availabilityMenuExpanded = false
+                                        viewModel.setAvailabilityFilter(AvailabilityFilter.FLAGGED)
+                                    }
+                                )
+                            }
+
+                            FilterDropdownSelector(
+                                label = typeLabel,
+                                isActiveFilter = uiState.typeFilter != null,
+                                expanded = typeMenuExpanded,
+                                onExpandChange = { typeMenuExpanded = it },
+                                testTag = "type_filter_dropdown",
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                FilterDropdownOption(
+                                    label = stringResource(R.string.type_all),
+                                    selected = uiState.typeFilter == null,
+                                    testTag = "type_all_chip",
+                                    onClick = {
+                                        typeMenuExpanded = false
+                                        viewModel.setTypeFilter(null)
+                                    }
+                                )
+                                QuestionType.entries.forEach { qType ->
+                                    FilterDropdownOption(
+                                        label = stringResource(qType.labelRes),
+                                        selected = uiState.typeFilter == qType,
+                                        testTag = "type_${qType.storageKey}_chip",
+                                        onClick = {
+                                            typeMenuExpanded = false
+                                            viewModel.setTypeFilter(qType)
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -252,35 +299,95 @@ fun DeckPrepScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${stringResource(R.string.prep_select_questions)} (${uiState.activeCount}/${uiState.totalCount})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = InkPrimary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(
-                                    onClick = { viewModel.setVisibleIncluded(true) },
-                                    modifier = Modifier.testTag("select_visible_button")
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.action_select_visible),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = CobaltAccent
-                                    )
-                                }
-                                TextButton(
-                                    onClick = { viewModel.setVisibleIncluded(false) },
-                                    modifier = Modifier.testTag("clear_selection_button")
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.action_clear_selection),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = InkSecondary
-                                    )
-                                }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.5.dp)
+                                        .height(16.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(CobaltAccent)
+                                )
+                                Text(
+                                    text = stringResource(R.string.prep_select_questions),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.dp, HairlineBorder)
+                            ) {
+                                Text(
+                                    text = "${uiState.activeCount}/${uiState.totalCount}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
+                                    color = InkSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
                         }
-                        HorizontalDivider(color = HairlineBorder)
+
+                        val allSelected = uiState.areAllFilteredSelected
+                        val hasFiltered = uiState.filteredCount > 0
+                        Surface(
+                            onClick = { viewModel.toggleFilteredIncluded() },
+                            enabled = hasFiltered,
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!allSelected && hasFiltered) CobaltSoft else SurfaceWhite,
+                            border = BorderStroke(
+                                1.dp,
+                                if (!allSelected && hasFiltered) CobaltBorder.copy(alpha = 0.6f) else HairlineBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("toggle_all_questions_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (allSelected) Icons.Rounded.Close else Icons.Rounded.DoneAll,
+                                    contentDescription = null,
+                                    tint = when {
+                                        !hasFiltered -> InkSecondary.copy(alpha = 0.5f)
+                                        allSelected -> InkSecondary
+                                        else -> CobaltAccent
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (allSelected) R.string.action_deselect_all else R.string.action_select_all
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = when {
+                                        !hasFiltered -> InkSecondary.copy(alpha = 0.5f)
+                                        allSelected -> InkSecondary
+                                        else -> CobaltAccent
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            color = HairlineBorder,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
                 }
 
@@ -341,33 +448,88 @@ fun DeckPrepScreen(
 }
 
 @Composable
-private fun PrepFilterChip(
-    selected: Boolean,
+private fun FilterDropdownSelector(
     label: String,
+    isActiveFilter: Boolean,
+    expanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    menuContent: @Composable () -> Unit
+) {
+    Box(modifier = modifier) {
+        Surface(
+            onClick = { onExpandChange(true) },
+            shape = RoundedCornerShape(10.dp),
+            color = if (isActiveFilter) CobaltSoft else SurfaceWhite,
+            border = BorderStroke(
+                1.dp,
+                if (isActiveFilter) CobaltBorder else HairlineBorder
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag(testTag)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isActiveFilter) CobaltAccent else InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = if (isActiveFilter) CobaltAccent else InkSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandChange(false) },
+            containerColor = SurfaceWhite
+        ) {
+            menuContent()
+        }
+    }
+}
+
+@Composable
+private fun FilterDropdownOption(
+    label: String,
+    selected: Boolean,
     testTag: String,
     onClick: () -> Unit
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
+    DropdownMenuItem(
+        text = {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) CobaltAccent else InkPrimary
             )
         },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = InkPrimary,
-            selectedLabelColor = BackgroundPaper,
-            containerColor = SurfaceWhite,
-            labelColor = InkSecondary
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = HairlineBorder,
-            selectedBorderColor = InkPrimary
-        ),
+        trailingIcon = {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = CobaltAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        },
+        onClick = onClick,
         modifier = Modifier.testTag(testTag)
     )
 }

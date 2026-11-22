@@ -103,18 +103,27 @@ class MainActivity : ComponentActivity() {
                             viewModel = viewModel,
                             onStartQuiz = { deckId, questionIds ->
                                 if (questionIds.isNotEmpty()) {
-                                    navController.navigate(NoctisRoutes.quizSession(deckId, questionIds))
+                                    navController.navigate(NoctisRoutes.quizSession(deckId, questionIds)) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             },
                             onEditDeck = { deckId ->
-                                navController.navigate(NoctisRoutes.deckEdit(deckId))
+                                navController.navigate(NoctisRoutes.deckEdit(deckId)) {
+                                    launchSingleTop = true
+                                }
                             },
                             onOpenDetails = { deckId ->
-                                navController.navigate(NoctisRoutes.deckDetails(deckId))
+                                navController.navigate(NoctisRoutes.deckDetails(deckId)) {
+                                    launchSingleTop = true
+                                }
                             },
                             onOpenDeckFlagged = { deckId ->
-                                navController.navigate(NoctisRoutes.deckFlagged(deckId))
-                            }
+                                navController.navigate(NoctisRoutes.deckFlagged(deckId)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onExitApp = { finish() }
                         )
                     }
 
@@ -134,7 +143,9 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() },
                             onStartPractice = { targetDeckId, questionIds ->
                                 if (questionIds.isNotEmpty()) {
-                                    navController.navigate(NoctisRoutes.quizSession(targetDeckId, questionIds))
+                                    navController.navigate(NoctisRoutes.quizSession(targetDeckId, questionIds)) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         )
@@ -196,7 +207,15 @@ class MainActivity : ComponentActivity() {
                         val viewModel: QuizSessionViewModel = viewModel(factory = factory)
                         QuizSessionScreen(
                             viewModel = viewModel,
-                            onExitToHome = { navController.popBackStack() }
+                            onExitToHome = {
+                                val poppedToLibrary = navController.popBackStack(
+                                    route = NoctisRoutes.LIBRARY,
+                                    inclusive = false
+                                )
+                                if (!poppedToLibrary) {
+                                    navController.popBackStack()
+                                }
+                            }
                         )
                     }
                 }
