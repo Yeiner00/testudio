@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.UploadFile
@@ -61,7 +63,11 @@ import com.example.ui.theme.CobaltAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
+import com.example.ui.theme.CorrectGreen
+import com.example.ui.theme.CorrectGreenBorder
 import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -70,6 +76,7 @@ import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WrongRed
 import com.example.ui.theme.WrongRedBg
 import com.example.ui.theme.WrongRedBorder
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,7 +85,8 @@ fun ImportDeckModalSheet(
     isImporting: Boolean,
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
-    onImportRawJson: (String) -> Unit
+    onImportRawJson: (String) -> Unit,
+    onOpenGuide: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -254,6 +262,30 @@ fun ImportDeckModalSheet(
                     style = MaterialTheme.typography.labelLarge
                 )
             }
+
+            OutlinedButton(
+                onClick = onOpenGuide,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, HairlineBorderStrong),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .minimumInteractiveComponentSize()
+                    .testTag("json_guide_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Code,
+                    contentDescription = null,
+                    tint = InkSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_view_json_example),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary
+                )
+            }
         }
     }
 }
@@ -266,6 +298,14 @@ fun JsonGuideModalSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
+    var copiedFeedback by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copiedFeedback) {
+        if (copiedFeedback) {
+            delay(2000L)
+            copiedFeedback = false
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -323,26 +363,32 @@ fun JsonGuideModalSheet(
             OutlinedButton(
                 onClick = {
                     clipboard.setText(AnnotatedString(JsonDeckImporter.SAMPLE_TEMPLATE_JSON))
+                    copiedFeedback = true
                     onTemplateCopied()
                 },
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, InkPrimary),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (copiedFeedback) CorrectGreenBorder else InkPrimary
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
                     .testTag("copy_template_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
+                    imageVector = if (copiedFeedback) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                     contentDescription = null,
-                    tint = InkPrimary,
+                    tint = if (copiedFeedback) CorrectGreen else InkPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.action_copy_template),
+                    text = stringResource(
+                        if (copiedFeedback) R.string.template_copied_inline else R.string.action_copy_template
+                    ),
                     style = MaterialTheme.typography.labelLarge,
-                    color = InkPrimary
+                    color = if (copiedFeedback) CorrectGreen else InkPrimary
                 )
             }
         }

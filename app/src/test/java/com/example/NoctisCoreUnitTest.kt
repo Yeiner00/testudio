@@ -1,6 +1,5 @@
 package com.example
 
-import com.example.data.local.DeckQuestionSearchRow
 import com.example.data.local.QuestionEntity
 import com.example.data.model.MatchingPair
 import com.example.data.model.QuestionPayload
@@ -254,67 +253,33 @@ class NoctisCoreUnitTest {
     }
 
     @Test
-    fun deckSearchMatchesTitleAndQuestionContentAccentInsensitiveWithoutJsonKeys() {
+    fun deckSearchMatchesTitleOnlyAccentInsensitive() {
         val bioParsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
-        val bioRows = bioParsed.questions.map {
-            DeckQuestionSearchRow(
-                deckId = 1L,
-                prompt = it.prompt,
-                payloadJson = it.payloadJson,
-                explanation = it.explanation
-            )
-        }
 
         // Accent-insensitive title match
         assertTrue(
-            DeckSearchEngine.matchesDeck(
+            DeckSearchEngine.matchesTitle(
                 title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
                 normalizedTokens = DeckSearchEngine.tokenize("biologia")
             )
         )
-        // Content match inside options/explanation ("mitocondria")
+        // Multi-word title match
         assertTrue(
-            DeckSearchEngine.matchesDeck(
+            DeckSearchEngine.matchesTitle(
                 title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
+                normalizedTokens = DeckSearchEngine.tokenize("biologia celula")
+            )
+        )
+        // Must NOT match description or question content words not in title
+        assertFalse(
+            DeckSearchEngine.matchesTitle(
+                title = bioParsed.title,
                 normalizedTokens = DeckSearchEngine.tokenize("mitocondria")
             )
         )
-        // Content match inside matching pair ("Cloroplasto" / "Fotosíntesis")
-        assertTrue(
-            DeckSearchEngine.matchesDeck(
-                title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
-                normalizedTokens = DeckSearchEngine.tokenize("fotosintesis")
-            )
-        )
-        // Multi-word across title ("célula") + question prompt ("ATP")
-        assertTrue(
-            DeckSearchEngine.matchesDeck(
-                title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
-                normalizedTokens = DeckSearchEngine.tokenize("celula atp")
-            )
-        )
-        // Must NOT match raw JSON schema key names like "correctIndex" or "payload"
         assertFalse(
-            DeckSearchEngine.matchesDeck(
+            DeckSearchEngine.matchesTitle(
                 title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
-                normalizedTokens = DeckSearchEngine.tokenize("correctIndex")
-            )
-        )
-        assertFalse(
-            DeckSearchEngine.matchesDeck(
-                title = bioParsed.title,
-                description = bioParsed.description,
-                questions = bioRows,
                 normalizedTokens = DeckSearchEngine.tokenize("programacion")
             )
         )

@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,8 +71,10 @@ fun SingleChoiceInput(
     payload: QuestionPayload.SingleChoice,
     selectedIndex: Int?,
     isEvaluated: Boolean,
+    isLocked: Boolean = isEvaluated,
     onSelect: (Int) -> Unit
 ) {
+    val view = LocalView.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         payload.options.forEachIndexed { index, option ->
             val isCorrectOption = index == payload.correctIndex
@@ -103,9 +107,15 @@ fun SingleChoiceInput(
             )
             val contentAlpha = if (isEvaluated && !isCorrectOption && !isChosen) 0.55f else 1f
 
+            val canInteract = !isEvaluated && !isLocked
             Surface(
-                onClick = { if (!isEvaluated) onSelect(index) },
-                enabled = !isEvaluated,
+                onClick = {
+                    if (canInteract) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onSelect(index)
+                    }
+                },
+                enabled = canInteract,
                 shape = MaterialTheme.shapes.medium,
                 color = bg,
                 border = BorderStroke(if (isEvaluated && (isCorrectOption || isChosen)) 1.5.dp else 1.dp, border),
@@ -174,8 +184,10 @@ fun TrueFalseInput(
     payload: QuestionPayload.TrueFalse,
     selectedAnswer: Boolean?,
     isEvaluated: Boolean,
+    isLocked: Boolean = isEvaluated,
     onSelect: (Boolean) -> Unit
 ) {
+    val view = LocalView.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -211,9 +223,15 @@ fun TrueFalseInput(
                 label = "tf_border"
             )
 
+            val canInteract = !isEvaluated && !isLocked
             Surface(
-                onClick = { if (!isEvaluated) onSelect(value) },
-                enabled = !isEvaluated,
+                onClick = {
+                    if (canInteract) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onSelect(value)
+                    }
+                },
+                enabled = canInteract,
                 shape = MaterialTheme.shapes.large,
                 color = bg,
                 border = BorderStroke(if (isEvaluated && (isCorrectChoice || isChosen)) 1.5.dp else 1.dp, border),
@@ -255,8 +273,10 @@ fun MultipleChoiceInput(
     payload: QuestionPayload.MultipleChoice,
     selectedIndices: Set<Int>,
     isEvaluated: Boolean,
+    isLocked: Boolean = isEvaluated,
     onToggle: (Int) -> Unit
 ) {
+    val view = LocalView.current
     val correctSet = remember(payload) { payload.correctIndices.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         payload.options.forEachIndexed { index, option ->
@@ -293,9 +313,15 @@ fun MultipleChoiceInput(
                 label = "mc_border"
             )
 
+            val canInteract = !isEvaluated && !isLocked
             Surface(
-                onClick = { if (!isEvaluated) onToggle(index) },
-                enabled = !isEvaluated,
+                onClick = {
+                    if (canInteract) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onToggle(index)
+                    }
+                },
+                enabled = canInteract,
                 shape = MaterialTheme.shapes.medium,
                 color = bg,
                 border = BorderStroke(if (isSelected || isMissedCorrect) 1.5.dp else 1.dp, border),
@@ -362,9 +388,12 @@ fun MatchingInput(
     shuffledRightIndices: List<Int>,
     currentAnswer: UserAnswer.Matching?,
     isEvaluated: Boolean,
+    isLocked: Boolean = isEvaluated,
     onPairChange: (leftIndex: Int, rightOriginalIndex: Int?) -> Unit
 ) {
+    val view = LocalView.current
     var activeLeftIndex by remember(payload) { mutableStateOf<Int?>(null) }
+    val canInteract = !isEvaluated && !isLocked
     val pairMap = currentAnswer?.leftToRightIndex.orEmpty()
 
     // Reverse lookup: original right index -> assigned left index (1-based badge)
@@ -409,7 +438,7 @@ fun MatchingInput(
             ) {
                 payload.pairs.forEachIndexed { leftIdx, pair ->
                     val assignedRight = pairMap[leftIdx]
-                    val isSelectedForPairing = !isEvaluated && activeLeftIndex == leftIdx
+                    val isSelectedForPairing = canInteract && activeLeftIndex == leftIdx
                     val isCorrectMatch = isEvaluated && assignedRight == leftIdx
                     val isWrongMatch = isEvaluated && assignedRight != leftIdx
 
@@ -438,14 +467,15 @@ fun MatchingInput(
 
                     Surface(
                         onClick = {
-                            if (isEvaluated) return@Surface
+                            if (!canInteract) return@Surface
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             if (assignedRight != null && activeLeftIndex == null) {
                                 onPairChange(leftIdx, null)
                             } else {
                                 activeLeftIndex = if (activeLeftIndex == leftIdx) null else leftIdx
                             }
                         },
-                        enabled = !isEvaluated,
+                        enabled = canInteract,
                         shape = MaterialTheme.shapes.medium,
                         color = bg,
                         border = BorderStroke(if (isSelectedForPairing || isEvaluated) 1.5.dp else 1.dp, border),
@@ -537,16 +567,18 @@ fun MatchingInput(
 
                     Surface(
                         onClick = {
-                            if (isEvaluated) return@Surface
+                            if (!canInteract) return@Surface
                             val leftTarget = activeLeftIndex
                             if (leftTarget != null) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 onPairChange(leftTarget, originalRightIdx)
                                 activeLeftIndex = null
                             } else if (linkedLeftIdx != null) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 onPairChange(linkedLeftIdx, null)
                             }
                         },
-                        enabled = !isEvaluated,
+                        enabled = canInteract,
                         shape = MaterialTheme.shapes.medium,
                         color = bg,
                         border = BorderStroke(if (linkedLeftIdx != null || isEvaluated) 1.5.dp else 1.dp, border),

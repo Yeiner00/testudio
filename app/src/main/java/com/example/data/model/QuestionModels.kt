@@ -89,6 +89,7 @@ data class StudyQuestion(
     val lastReviewedAt: Long?,
     val lastResultCorrect: Boolean?,
     val isIncluded: Boolean = true,
+    val isFlagged: Boolean = false,
     val totalAttempts: Int = 0,
     val wrongCount: Int = 0,
     val lastWrongAt: Long? = null

@@ -35,6 +35,7 @@ data class QuizSessionUiState(
     val shuffledRightIndicesByQuestionId: Map<Long, List<Int>> = emptyMap(),
     val currentAnswer: UserAnswer? = null,
     val currentEvaluation: EvaluationResult? = null,
+    val isReviewingAnswered: Boolean = false,
     val isSubmitting: Boolean = false,
     val records: List<AnsweredRecord> = emptyList(),
     val correctCount: Int = 0,
@@ -45,6 +46,7 @@ data class QuizSessionUiState(
 ) {
     val currentQuestion: StudyQuestion? get() = questions.getOrNull(currentIndex)
     val totalCount: Int get() = questions.size
+    val canGoPrevious: Boolean get() = currentIndex > 0
 }
 
 class QuizSessionViewModel(
@@ -55,6 +57,7 @@ class QuizSessionViewModel(
 
     private val _uiState = MutableStateFlow(QuizSessionUiState())
     val uiState: StateFlow<QuizSessionUiState> = _uiState.asStateFlow()
+    private val draftAnswersByQuestionId = mutableMapOf<Long, UserAnswer>()
 
     init {
         loadSession()
@@ -62,7 +65,7 @@ class QuizSessionViewModel(
 
     private fun loadSession() {
         viewModelScope.launch {
-            val title = repository.getDeckTitle(deckId)
+            val title = if (deckId > 0L) repository.getDeckTitle(deckId) else ""
             val loaded = repository.getQuestionsByIds(initialQuestionIds)
             startWithQuestions(title, loaded)
         }
@@ -86,6 +89,7 @@ class QuizSessionViewModel(
                 }
             }
         }
+        draftAnswersByQuestionId.clear()
         _uiState.value = QuizSessionUiState(
             isLoading = false,
             deckTitle = title,
@@ -94,6 +98,7 @@ class QuizSessionViewModel(
             shuffledRightIndicesByQuestionId = shuffledMap,
             currentAnswer = null,
             currentEvaluation = null,
+            isReviewingAnswered = false,
             isSubmitting = false,
             records = emptyList(),
             correctCount = 0,
@@ -106,19 +111,19 @@ class QuizSessionViewModel(
 
     fun selectSingleChoice(index: Int) {
         val state = _uiState.value
-        if (state.currentEvaluation != null || state.isSubmitting) return
+        if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return
         _uiState.update { it.copy(currentAnswer = UserAnswer.SingleChoice(index)) }
     }
 
     fun selectTrueFalse(value: Boolean) {
         val state = _uiState.value
-        if (state.currentEvaluation != null || state.isSubmitting) return
+        if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return
         _uiState.update { it.copy(currentAnswer = UserAnswer.TrueFalse(value)) }
     }
 
     fun toggleMultipleChoice(index: Int) {
         val state = _uiState.value
-        if (state.currentEvaluation != null || state.isSubmitting) return
+        if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return
         _uiState.update { current ->
             val currentSet = (current.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices ?: emptySet()
             val updated = if (index in currentSet) currentSet - index else currentSet + index
@@ -128,7 +133,7 @@ class QuizSessionViewModel(
 
     fun updateMatchingPair(leftIndex: Int, rightOriginalIndex: Int?) {
         val state = _uiState.value
-        if (state.currentEvaluation != null || state.isSubmitting) return
+        if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return
         _uiState.update { current ->
             val currentMap = (current.currentAnswer as? UserAnswer.Matching)?.leftToRightIndex.orEmpty().toMutableMap()
             if (rightOriginalIndex == null) {
@@ -141,6 +146,35 @@ class QuizSessionViewModel(
                 currentMap[leftIndex] = rightOriginalIndex
             }
             current.copy(currentAnswer = UserAnswer.Matching(currentMap))
+        }
+    }
+
+    fun toggleFlagCurrent() {
+        val state = _uiState.value
+        val question = state.currentQuestion ?: return
+        val newFlagged = !question.isFlagged
+        _uiState.update { current ->
+            val updatedQuestions = current.questions.map { q ->
+                if (q.id == question.id) q.copy(isFlagged = newFlagged) else q
+            }
+            val updatedRecords = current.records.map { record ->
+                if (record.question.id == question.id) {
+                    record.copy(question = record.question.copy(isFlagged = newFlagged))
+                } else record
+            }
+            val updatedMissed = current.missedRecords.map { record ->
+                if (record.question.id == question.id) {
+                    record.copy(question = record.question.copy(isFlagged = newFlagged))
+                } else record
+            }
+            current.copy(
+                questions = updatedQuestions,
+                records = updatedRecords,
+                missedRecords = updatedMissed
+            )
+        }
+        viewModelScope.launch {
+            repository.setQuestionFlagged(question.id, newFlagged)
         }
     }
 
@@ -167,9 +201,10 @@ class QuizSessionViewModel(
             var sessionSummaryToSave: Pair<Int, Int>? = null
 
             _uiState.update { current ->
-                if (current.currentEvaluation != null || current.currentQuestion?.id != question.id) {
+                if (current.isReviewingAnswered || current.currentEvaluation != null || current.currentQuestion?.id != question.id) {
                     return@update current.copy(isSubmitting = false)
                 }
+                draftAnswersByQuestionId.remove(question.id)
                 val newRecord = AnsweredRecord(
                     question = question,
                     userAnswer = answer,
@@ -192,10 +227,12 @@ class QuizSessionViewModel(
                     if (completed && updatedRecords.isNotEmpty()) {
                         sessionSummaryToSave = updatedRecords.size to updatedCorrect
                     }
+                    val nextQ = if (completed) null else current.questions.getOrNull(nextIdx)
                     current.copy(
                         currentIndex = if (completed) current.currentIndex else nextIdx,
-                        currentAnswer = null,
+                        currentAnswer = nextQ?.let { draftAnswersByQuestionId[it.id] },
                         currentEvaluation = null,
+                        isReviewingAnswered = false,
                         isSubmitting = false,
                         records = updatedRecords,
                         correctCount = updatedCorrect,
@@ -207,6 +244,7 @@ class QuizSessionViewModel(
                 } else {
                     current.copy(
                         currentEvaluation = evaluation,
+                        isReviewingAnswered = true,
                         isSubmitting = false,
                         records = updatedRecords,
                         correctCount = updatedCorrect,
@@ -228,8 +266,37 @@ class QuizSessionViewModel(
         }
     }
 
+    fun previousQuestion() {
+        val state = _uiState.value
+        if (state.isSubmitting || state.currentIndex <= 0) return
+
+        val leavingQuestion = state.currentQuestion
+        if (leavingQuestion != null && !state.isReviewingAnswered && state.currentEvaluation == null) {
+            val draft = state.currentAnswer
+            if (draft != null) {
+                draftAnswersByQuestionId[leavingQuestion.id] = draft
+            } else {
+                draftAnswersByQuestionId.remove(leavingQuestion.id)
+            }
+        }
+
+        val prevIdx = state.currentIndex - 1
+        val prevQuestion = state.questions.getOrNull(prevIdx) ?: return
+        val existingRecord = state.records.lastOrNull { it.question.id == prevQuestion.id }
+
+        _uiState.update { current ->
+            current.copy(
+                currentIndex = prevIdx,
+                currentAnswer = existingRecord?.userAnswer ?: draftAnswersByQuestionId[prevQuestion.id],
+                currentEvaluation = existingRecord?.takeIf { it.revealed }?.evaluation,
+                isReviewingAnswered = existingRecord != null
+            )
+        }
+    }
+
     fun nextQuestion() {
         val state = _uiState.value
+        if (state.isSubmitting) return
         val nextIdx = state.currentIndex + 1
         if (nextIdx >= state.questions.size) {
             _uiState.update { it.copy(isCompleted = true) }
@@ -243,11 +310,14 @@ class QuizSessionViewModel(
                 }
             }
         } else {
-            _uiState.update {
-                it.copy(
+            val nextQ = state.questions.getOrNull(nextIdx) ?: return
+            val existingRecord = state.records.lastOrNull { it.question.id == nextQ.id }
+            _uiState.update { current ->
+                current.copy(
                     currentIndex = nextIdx,
-                    currentAnswer = null,
-                    currentEvaluation = null
+                    currentAnswer = existingRecord?.userAnswer ?: draftAnswersByQuestionId[nextQ.id],
+                    currentEvaluation = existingRecord?.takeIf { it.revealed }?.evaluation,
+                    isReviewingAnswered = existingRecord != null
                 )
             }
         }
@@ -266,7 +336,7 @@ class QuizSessionViewModel(
     fun canSubmitCurrent(): Boolean {
         val state = _uiState.value
         val question = state.currentQuestion ?: return false
-        if (state.currentEvaluation != null || state.isSubmitting) return false
+        if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return false
         return when (question.type) {
             QuestionType.MULTIPLE_CHOICE -> {
                 val chosen = (state.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices

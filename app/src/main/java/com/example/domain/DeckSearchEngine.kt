@@ -1,6 +1,5 @@
 package com.example.domain
 
-import com.example.data.local.DeckQuestionSearchRow
 import java.text.Normalizer
 import java.util.Locale
 
@@ -23,50 +22,13 @@ object DeckSearchEngine {
         return normalized.split(whitespaceRegex).filter { it.isNotEmpty() }
     }
 
-    fun matchesDeck(
+    fun matchesTitle(
         title: String,
-        description: String,
-        questions: List<DeckQuestionSearchRow>,
         normalizedTokens: List<String>
     ): Boolean {
         if (normalizedTokens.isEmpty()) return true
-
-        val headerText = buildString {
-            append(normalize(title))
-            if (description.isNotBlank()) {
-                append(' ')
-                append(normalize(description))
-            }
-        }
-
-        val remainingTokens = normalizedTokens.filterNot { token -> headerText.contains(token) }
-        if (remainingTokens.isEmpty()) return true
-        if (questions.isEmpty()) return false
-
-        val matchedInQuestions = BooleanArray(remainingTokens.size)
-        var unmatchedCount = remainingTokens.size
-
-        for (question in questions) {
-            val questionText = buildString {
-                append(normalize(question.prompt))
-                val payloadText = JsonDeckImporter.extractPayloadReadableText(question.payloadJson)
-                if (payloadText.isNotEmpty()) {
-                    append(' ')
-                    append(normalize(payloadText))
-                }
-                if (question.explanation.isNotBlank()) {
-                    append(' ')
-                    append(normalize(question.explanation))
-                }
-            }
-            for (i in remainingTokens.indices) {
-                if (!matchedInQuestions[i] && questionText.contains(remainingTokens[i])) {
-                    matchedInQuestions[i] = true
-                    unmatchedCount--
-                    if (unmatchedCount == 0) return true
-                }
-            }
-        }
-        return false
+        val normalizedTitle = normalize(title)
+        if (normalizedTitle.isEmpty()) return false
+        return normalizedTokens.all { token -> normalizedTitle.contains(token) }
     }
 }

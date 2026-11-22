@@ -13,11 +13,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,25 +33,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -85,10 +88,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.DeckWithStats
@@ -105,6 +115,7 @@ import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.SurfaceMuted
 import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WrongRed
 
 @Composable
@@ -112,7 +123,8 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     onStartQuiz: (deckId: Long, questionIds: List<Long>) -> Unit,
     onEditDeck: (Long) -> Unit,
-    onOpenDetails: (Long) -> Unit
+    onOpenDetails: (Long) -> Unit,
+    onOpenDeckFlagged: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -189,7 +201,24 @@ fun LibraryScreen(
     Scaffold(
         containerColor = BackgroundPaper,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showImportSheet = true },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = InkPrimary,
+                contentColor = BackgroundPaper,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("import_json_fab")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.action_import_json),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -205,22 +234,34 @@ fun LibraryScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp)
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_testudio_mark),
                         contentDescription = stringResource(R.string.app_name),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .border(1.dp, HairlineBorderStrong, RoundedCornerShape(11.dp))
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, HairlineBorderStrong, RoundedCornerShape(12.dp))
                     )
-                    Text(
-                        text = stringResource(R.string.library_title),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = InkPrimary
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = stringResource(R.string.library_title),
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFamily = FontFamily.SansSerif,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 30.sp,
+                                lineHeight = 34.sp
+                            ),
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.library_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
+                    }
                 }
 
                 AnimatedVisibility(
@@ -239,10 +280,58 @@ fun LibraryScreen(
                                 .padding(top = 4.dp, bottom = 10.dp)
                         )
 
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 4.dp, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.5.dp)
+                                        .height(18.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(CobaltAccent)
+                                )
+                                Text(
+                                    text = stringResource(R.string.section_my_decks),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = InkPrimary
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.dp, HairlineBorder),
+                                modifier = Modifier.testTag("decks_count_badge")
+                            ) {
+                                Text(
+                                    text = if (uiState.totalDecksCount == 1) {
+                                        stringResource(R.string.section_count_single)
+                                    } else {
+                                        stringResource(R.string.section_count_plural, uiState.totalDecksCount)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = InkSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             if (uiState.decks.isEmpty()) {
@@ -269,15 +358,18 @@ fun LibraryScreen(
                                     }
                                     val onSelectCountClick = remember(deck) { { deckPendingLimitPicker = deck } }
                                     val onEditClick = remember(deck.id) { { onEditDeck(deck.id) } }
+                                    val onFlaggedClick = remember(deck.id) { { onOpenDeckFlagged(deck.id) } }
                                     val onDetailsClick = remember(deck.id) { { onOpenDetails(deck.id) } }
                                     val onExportClick = remember(deck.id) { { viewModel.requestExportDeck(deck.id) } }
                                     val onDeleteClick = remember(deck) { { deckPendingDelete = deck } }
 
                                     DeckCard(
                                         deck = deck,
+                                        nowMillis = uiState.nowMillis,
                                         onCardClick = onCardClick,
                                         onSelectCountClick = onSelectCountClick,
                                         onEditClick = onEditClick,
+                                        onFlaggedClick = onFlaggedClick,
                                         onDetailsClick = onDetailsClick,
                                         onExportClick = onExportClick,
                                         onDeleteClick = onDeleteClick
@@ -296,71 +388,6 @@ fun LibraryScreen(
                                                 color = InkSecondary,
                                                 strokeWidth = 2.dp,
                                                 modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Compact stacked action buttons below the deck stack
-                            if (uiState.searchQuery.isBlank()) {
-                                item(key = "library_actions") {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 8.dp, bottom = 16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Button(
-                                            onClick = { showImportSheet = true },
-                                            shape = MaterialTheme.shapes.medium,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = InkPrimary,
-                                                contentColor = BackgroundPaper
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth(0.78f)
-                                                .widthIn(min = 210.dp, max = 280.dp)
-                                                .height(48.dp)
-                                                .testTag("import_json_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Add,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = stringResource(R.string.action_import_json),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                maxLines = 1
-                                            )
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { showGuideSheet = true },
-                                            shape = MaterialTheme.shapes.medium,
-                                            border = BorderStroke(1.dp, HairlineBorderStrong),
-                                            modifier = Modifier
-                                                .fillMaxWidth(0.78f)
-                                                .widthIn(min = 210.dp, max = 280.dp)
-                                                .defaultMinSize(minHeight = 44.dp)
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("json_guide_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Code,
-                                                contentDescription = null,
-                                                tint = InkSecondary,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = stringResource(R.string.action_json_guide),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = InkSecondary,
-                                                maxLines = 1
                                             )
                                         }
                                     }
@@ -386,7 +413,8 @@ fun LibraryScreen(
                 viewModel.importJson(raw) {
                     showImportSheet = false
                 }
-            }
+            },
+            onOpenGuide = { showGuideSheet = true }
         )
     }
 
@@ -565,20 +593,23 @@ fun LibraryScreen(
 @Composable
 private fun DeckCard(
     deck: DeckWithStats,
+    nowMillis: Long,
     onCardClick: () -> Unit,
     onSelectCountClick: () -> Unit,
     onEditClick: () -> Unit,
+    onFlaggedClick: () -> Unit,
     onDetailsClick: () -> Unit,
     onExportClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val lastCompletedText = rememberLastCompletedText(deck.lastCompletedAt, nowMillis)
 
     Surface(
         onClick = onCardClick,
         shape = MaterialTheme.shapes.large,
-        color = SurfaceWhite,
-        border = BorderStroke(1.dp, HairlineBorder),
+        color = SurfaceMuted,
+        border = BorderStroke(1.dp, HairlineBorderStrong),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("deck_card_${deck.id}")
@@ -586,45 +617,111 @@ private fun DeckCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 20.dp),
+                .height(IntrinsicSize.Min)
+                .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 2.dp, end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = deck.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = InkPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (deck.description.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = deck.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = InkSecondary,
+                        text = deck.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = InkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (deck.description.isNotBlank()) {
+                        Text(
+                            text = deck.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = CobaltAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (deck.totalQuestions == 1) {
+                                stringResource(R.string.deck_questions_single)
+                            } else {
+                                stringResource(R.string.deck_questions_plural, deck.totalQuestions)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CobaltAccent,
+                            maxLines = 1
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(12.dp)
+                            .background(HairlineBorderStrong)
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = InkSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = lastCompletedText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = InkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            Box {
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("deck_menu_${deck.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.deck_menu_description),
-                        tint = InkSecondary
-                    )
-                }
+            Column(
+                modifier = Modifier.fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("deck_menu_${deck.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.deck_menu_description),
+                            tint = InkSecondary
+                        )
+                    }
 
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -675,6 +772,33 @@ private fun DeckCard(
                             onEditClick()
                         },
                         modifier = Modifier.testTag("menu_edit_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            val hasFlagged = deck.flaggedQuestions > 0
+                            Text(
+                                text = if (hasFlagged) {
+                                    stringResource(R.string.menu_flagged_questions_count, deck.flaggedQuestions)
+                                } else {
+                                    stringResource(R.string.menu_flagged_questions)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            val hasFlagged = deck.flaggedQuestions > 0
+                            Icon(
+                                imageVector = if (hasFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
+                                contentDescription = null,
+                                tint = if (hasFlagged) WarningAmber else InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onFlaggedClick()
+                        },
+                        modifier = Modifier.testTag("menu_flagged_${deck.id}")
                     )
                     DropdownMenuItem(
                         text = {
@@ -741,6 +865,51 @@ private fun DeckCard(
                     )
                 }
             }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = InkSecondary,
+                    modifier = Modifier
+                        .padding(bottom = 2.dp)
+                        .size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberLastCompletedText(lastCompletedAt: Long?, nowMillis: Long): String {
+    if (lastCompletedAt == null || lastCompletedAt <= 0L) {
+        return stringResource(R.string.deck_last_completed_never)
+    }
+    val daysDiff = remember(lastCompletedAt, nowMillis) {
+        val nowCal = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val thenCal = Calendar.getInstance().apply {
+            timeInMillis = lastCompletedAt
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        ((nowCal.timeInMillis - thenCal.timeInMillis) / 86_400_000L).toInt().coerceAtLeast(0)
+    }
+    return when {
+        daysDiff == 0 -> stringResource(R.string.deck_last_completed_today)
+        daysDiff == 1 -> stringResource(R.string.deck_last_completed_yesterday)
+        daysDiff < 30 -> stringResource(R.string.deck_last_completed_days, daysDiff)
+        else -> {
+            val dateText = remember(lastCompletedAt) {
+                SimpleDateFormat("d MMM", Locale("es")).format(Date(lastCompletedAt))
+            }
+            stringResource(R.string.deck_last_completed_date, dateText)
         }
     }
 }

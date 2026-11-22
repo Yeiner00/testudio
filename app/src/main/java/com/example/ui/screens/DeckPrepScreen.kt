@@ -4,10 +4,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,8 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,6 +82,7 @@ import com.example.ui.theme.SurfaceMuted
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.WarningAmberBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -211,6 +217,12 @@ fun DeckPrepScreen(
                                 testTag = "filter_lapsed_chip",
                                 onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.LAPSED) }
                             )
+                            PrepFilterChip(
+                                selected = uiState.availabilityFilter == AvailabilityFilter.FLAGGED,
+                                label = stringResource(R.string.filter_flagged, uiState.flaggedCount),
+                                testTag = "filter_flagged_chip",
+                                onClick = { viewModel.setAvailabilityFilter(AvailabilityFilter.FLAGGED) }
+                            )
                         }
 
                         Row(
@@ -293,12 +305,16 @@ fun DeckPrepScreen(
                         val onToggle = remember(question.id, question.isIncluded) {
                             { viewModel.toggleQuestionIncluded(question) }
                         }
+                        val onToggleFlag = remember(question.id, question.isFlagged) {
+                            { viewModel.toggleQuestionFlagged(question) }
+                        }
                         SelectableQuestionCard(
                             questionNumber = index + 1,
                             question = question,
                             isSelected = question.isIncluded,
                             nowMillis = uiState.nowMillis,
-                            onToggle = onToggle
+                            onToggle = onToggle,
+                            onToggleFlag = onToggleFlag
                         )
                     }
 
@@ -356,21 +372,31 @@ private fun PrepFilterChip(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectableQuestionCard(
     questionNumber: Int,
     question: StudyQuestion,
     isSelected: Boolean,
     nowMillis: Long,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onToggleFlag: () -> Unit
 ) {
     val bg by animateColorAsState(
-        targetValue = if (isSelected) CobaltSoft else SurfaceWhite,
+        targetValue = when {
+            isSelected -> CobaltSoft
+            question.isFlagged -> WarningAmberBg
+            else -> SurfaceWhite
+        },
         animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "prep_card_bg"
     )
     val border by animateColorAsState(
-        targetValue = if (isSelected) CobaltBorder else HairlineBorder,
+        targetValue = when {
+            isSelected -> CobaltBorder
+            question.isFlagged -> WarningAmberBorder
+            else -> HairlineBorder
+        },
         animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "prep_card_border"
     )
@@ -384,60 +410,80 @@ private fun SelectableQuestionCard(
         onClick = onToggle,
         shape = MaterialTheme.shapes.medium,
         color = bg,
-        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, border),
+        border = BorderStroke(if (isSelected || question.isFlagged) 1.5.dp else 1.dp, border),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .testTag("select_question_${question.id}")
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = if (isSelected) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
                 contentDescription = null,
                 tint = if (isSelected) CobaltAccent else InkSecondary,
                 modifier = Modifier
-                    .padding(top = 2.dp)
+                    .padding(top = 4.dp)
                     .size(22.dp)
             )
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (question.isFlagged) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = WarningAmberBg,
+                            border = BorderStroke(1.dp, WarningAmberBorder),
+                            modifier = Modifier.testTag("flagged_badge_${question.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Flag,
+                                    contentDescription = null,
+                                    tint = WarningAmber,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.badge_flagged_question),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = WarningAmber
+                                )
+                            }
+                        }
+                    }
+
+                    val typeBadgeText = if (question.payload is QuestionPayload.MultipleChoice) {
+                        stringResource(
+                            R.string.type_multiple_with_count,
+                            question.payload.correctIndices.size
+                        )
+                    } else {
+                        stringResource(question.type.labelRes)
+                    }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = SurfaceMuted
                     ) {
                         Text(
-                            text = stringResource(question.type.labelRes),
+                            text = typeBadgeText,
                             style = MaterialTheme.typography.labelMedium,
                             color = InkPrimary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
-                    }
-
-                    if (question.payload is QuestionPayload.MultipleChoice) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = CobaltSoft
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.multiple_choice_select_count,
-                                    question.payload.correctIndices.size
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CobaltAccent,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
                     }
 
                     val (badgeBg, badgeColor, badgeText) = when {
@@ -489,6 +535,32 @@ private fun SelectableQuestionCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            IconButton(
+                onClick = onToggleFlag,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("prep_flag_button_${question.id}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(
+                            color = if (question.isFlagged) WarningAmberBg else SurfaceMuted.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(8.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (question.isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
+                        contentDescription = stringResource(
+                            if (question.isFlagged) R.string.action_unflag_question else R.string.action_flag_question
+                        ),
+                        tint = if (question.isFlagged) WarningAmber else InkSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.data.repository.QuizRepository
 import com.example.ui.screens.DeckDetailsViewModel
 import com.example.ui.screens.DeckPrepViewModel
+import com.example.ui.screens.FlaggedQuestionsViewModel
 import com.example.ui.screens.LibraryViewModel
 import com.example.ui.screens.QuizSessionViewModel
 
@@ -22,6 +23,8 @@ class NoctisViewModelFactory(
                 DeckPrepViewModel(deckId, repository) as T
             modelClass.isAssignableFrom(DeckDetailsViewModel::class.java) ->
                 DeckDetailsViewModel(deckId, repository) as T
+            modelClass.isAssignableFrom(FlaggedQuestionsViewModel::class.java) ->
+                FlaggedQuestionsViewModel(deckId, repository) as T
             modelClass.isAssignableFrom(QuizSessionViewModel::class.java) ->
                 QuizSessionViewModel(deckId, questionIds, repository) as T
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

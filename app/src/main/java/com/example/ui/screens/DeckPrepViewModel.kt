@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 enum class AvailabilityFilter {
     DUE,
     ALL,
-    LAPSED
+    LAPSED,
+    FLAGGED
 }
 
 @Immutable
@@ -32,6 +33,7 @@ data class DeckPrepUiState(
     val nowMillis: Long = System.currentTimeMillis(),
     val dueCount: Int = 0,
     val lapsedCount: Int = 0,
+    val flaggedCount: Int = 0,
     val activeCount: Int = 0,
     val snackbarMessage: String? = null
 )
@@ -63,11 +65,13 @@ class DeckPrepViewModel(
     ) { deck, questions, params ->
         val dueQuestions = questions.filter { it.isDue(params.now) }
         val lapsedQuestions = questions.filter { it.needsReinforcement() }
+        val flaggedQuestions = questions.filter { it.isFlagged }
 
         val filteredByAvailability = when (params.availability) {
             AvailabilityFilter.DUE -> dueQuestions
             AvailabilityFilter.ALL -> questions
             AvailabilityFilter.LAPSED -> lapsedQuestions
+            AvailabilityFilter.FLAGGED -> flaggedQuestions
         }
         val filtered = if (params.type == null) {
             filteredByAvailability
@@ -86,6 +90,7 @@ class DeckPrepViewModel(
             nowMillis = params.now,
             dueCount = dueQuestions.size,
             lapsedCount = lapsedQuestions.size,
+            flaggedCount = flaggedQuestions.size,
             activeCount = questions.count { it.isIncluded },
             snackbarMessage = params.snackbarMessage
         )
@@ -120,6 +125,12 @@ class DeckPrepViewModel(
     fun toggleQuestionIncluded(question: StudyQuestion) {
         viewModelScope.launch {
             repository.setQuestionIncluded(question.id, !question.isIncluded)
+        }
+    }
+
+    fun toggleQuestionFlagged(question: StudyQuestion) {
+        viewModelScope.launch {
+            repository.setQuestionFlagged(question.id, !question.isFlagged)
         }
     }
 

@@ -1,0 +1,247 @@
+package com.example
+
+import android.content.Context
+import android.os.Looper
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.DeckEntity
+import com.example.data.local.NoctisDatabase
+import com.example.data.local.QuestionEntity
+import com.example.data.model.UserAnswer
+import com.example.data.repository.QuizRepository
+import com.example.domain.JsonDeckImporter
+import com.example.ui.screens.AvailabilityFilter
+import com.example.ui.screens.DeckPrepViewModel
+import com.example.ui.screens.FlaggedQuestionsViewModel
+import com.example.ui.screens.QuizSessionViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class QuizSessionViewModelRobolectricTest {
+
+    private lateinit var database: NoctisDatabase
+    private lateinit var repository: QuizRepository
+    private var deckId: Long = 0L
+    private lateinit var questionIds: List<Long>
+
+    @Before
+    fun setUp() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, NoctisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = QuizRepository(
+            deckDao = database.deckDao(),
+            questionDao = database.questionDao(),
+            studySessionDao = database.studySessionDao()
+        )
+        val parsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        deckId = database.questionDao().insertDeckWithQuestions(
+            deckDao = database.deckDao(),
+            deck = DeckEntity(title = parsed.title, description = parsed.description, createdAt = 1_000L)
+        ) { createdDeckId ->
+            parsed.questions.take(2).map { q ->
+                QuestionEntity(
+                    deckId = createdDeckId,
+                    type = q.type.storageKey,
+                    prompt = q.prompt,
+                    payloadJson = q.payloadJson,
+                    explanation = q.explanation,
+                    nextReviewAt = 1_000L
+                )
+            }
+        }
+        questionIds = database.questionDao().getQuestionsForDeck(deckId).map { it.id }
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (predicate()) return
+            Thread.sleep(15)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Condition timed out", predicate())
+    }
+
+    @Test
+    fun previousQuestionEntersReadOnlyReviewAndPreservesDrafts() {
+        val viewModel = QuizSessionViewModel(
+            deckId = deckId,
+            initialQuestionIds = questionIds,
+            repository = repository
+        )
+
+        waitUntil { !viewModel.uiState.value.isLoading }
+        assertFalse(viewModel.uiState.value.canGoPrevious)
+        assertEquals(0, viewModel.uiState.value.currentIndex)
+
+        // Answer Q1 blindly via Continuar (revealed = false)
+        viewModel.selectSingleChoice(1)
+        viewModel.continueWithoutFeedback()
+        waitUntil { viewModel.uiState.value.currentIndex == 1 }
+
+        assertTrue(viewModel.uiState.value.canGoPrevious)
+        assertEquals(1, viewModel.uiState.value.records.size)
+
+        // Pick a draft answer on Q2 without submitting yet, then navigate back to Q1
+        viewModel.selectTrueFalse(false)
+        assertEquals(UserAnswer.TrueFalse(false), viewModel.uiState.value.currentAnswer)
+
+        viewModel.previousQuestion()
+        val reviewBlindState = viewModel.uiState.value
+        assertEquals(0, reviewBlindState.currentIndex)
+        assertTrue(reviewBlindState.isReviewingAnswered)
+        assertNull(reviewBlindState.currentEvaluation)
+        assertEquals(UserAnswer.SingleChoice(1), reviewBlindState.currentAnswer)
+        assertFalse(viewModel.canSubmitCurrent())
+
+        // Attempted edits in review mode must be ignored
+        viewModel.selectSingleChoice(0)
+        viewModel.revealAnswer()
+        assertEquals(UserAnswer.SingleChoice(1), viewModel.uiState.value.currentAnswer)
+        assertEquals(1, viewModel.uiState.value.records.size)
+
+        // Returning forward to Q2 restores Q2's draft answer and interactive state
+        viewModel.nextQuestion()
+        val backOnQ2 = viewModel.uiState.value
+        assertEquals(1, backOnQ2.currentIndex)
+        assertFalse(backOnQ2.isReviewingAnswered)
+        assertNull(backOnQ2.currentEvaluation)
+        assertEquals(UserAnswer.TrueFalse(false), backOnQ2.currentAnswer)
+
+        // Submit Q2 with Mostrar (revealed = true), advance logic check
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        assertNotNull(viewModel.uiState.value.currentEvaluation)
+        assertTrue(viewModel.uiState.value.isReviewingAnswered)
+        assertEquals(2, viewModel.uiState.value.records.size)
+
+        // Step back to Q1 and forward to Q2: Q2 keeps its revealed evaluation
+        viewModel.previousQuestion()
+        assertEquals(0, viewModel.uiState.value.currentIndex)
+        viewModel.nextQuestion()
+        assertEquals(1, viewModel.uiState.value.currentIndex)
+        assertNotNull(viewModel.uiState.value.currentEvaluation)
+        assertTrue(viewModel.uiState.value.isReviewingAnswered)
+    }
+
+    @Test
+    fun flaggingQuestionInQuizPersistsPerDeckAndIsolatesOtherDecks() {
+        val secondDeckId = runBlocking {
+            val parsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON).getOrThrow()
+            database.questionDao().insertDeckWithQuestions(
+                deckDao = database.deckDao(),
+                deck = DeckEntity(title = parsed.title, description = parsed.description, createdAt = 2_000L)
+            ) { createdDeckId ->
+                parsed.questions.take(1).map { q ->
+                    QuestionEntity(
+                        deckId = createdDeckId,
+                        type = q.type.storageKey,
+                        prompt = q.prompt,
+                        payloadJson = q.payloadJson,
+                        explanation = q.explanation,
+                        nextReviewAt = 2_000L
+                    )
+                }
+            }
+        }
+
+        val quizViewModel = QuizSessionViewModel(
+            deckId = deckId,
+            initialQuestionIds = questionIds,
+            repository = repository
+        )
+
+        waitUntil { !quizViewModel.uiState.value.isLoading }
+        assertFalse(quizViewModel.uiState.value.currentQuestion!!.isFlagged)
+
+        // Flag Q1 during quiz
+        quizViewModel.toggleFlagCurrent()
+        assertTrue(quizViewModel.uiState.value.currentQuestion!!.isFlagged)
+
+        waitUntil {
+            runBlocking { repository.observeFlaggedQuestionsForDeck(deckId).first() }.size == 1
+        }
+
+        // Verify DeckWithStats tracks flaggedQuestions per deck without leaking to other decks
+        val deckStats = runBlocking { repository.observeDecksWithStats().first() }
+        val primaryStats = deckStats.first { it.id == deckId }
+        val secondaryStats = deckStats.first { it.id == secondDeckId }
+        assertEquals(1, primaryStats.flaggedQuestions)
+        assertEquals(0, secondaryStats.flaggedQuestions)
+
+        val flaggedVm = FlaggedQuestionsViewModel(deckId, repository)
+        val otherFlaggedVm = FlaggedQuestionsViewModel(secondDeckId, repository)
+        val collectJob: Job = CoroutineScope(Dispatchers.Main).launch {
+            launch { flaggedVm.uiState.collect {} }
+            launch { otherFlaggedVm.uiState.collect {} }
+        }
+        try {
+            waitUntil {
+                !flaggedVm.uiState.value.isLoading &&
+                    flaggedVm.uiState.value.totalFlaggedCount == 1 &&
+                    !otherFlaggedVm.uiState.value.isLoading
+            }
+            assertEquals("Biología Celular", flaggedVm.uiState.value.deckTitle)
+            assertEquals(0, otherFlaggedVm.uiState.value.totalFlaggedCount)
+
+            val launchPayload = flaggedVm.launchPayloadForVisible()
+            assertNotNull(launchPayload)
+            assertEquals(deckId, launchPayload!!.first)
+            assertEquals(listOf(questionIds.first()), launchPayload.second)
+
+            // Also verify DeckPrepViewModel reflects isFlagged in Edit Deck list and allows toggling
+            val prepVm = DeckPrepViewModel(deckId, repository)
+            val prepCollectJob = CoroutineScope(Dispatchers.Main).launch {
+                prepVm.uiState.collect {}
+            }
+            try {
+                waitUntil { prepVm.uiState.value.visibleQuestions.size == 2 }
+                assertEquals(1, prepVm.uiState.value.flaggedCount)
+                assertTrue(prepVm.uiState.value.visibleQuestions.first { it.id == questionIds.first() }.isFlagged)
+                assertFalse(prepVm.uiState.value.visibleQuestions.first { it.id == questionIds[1] }.isFlagged)
+
+                prepVm.setAvailabilityFilter(AvailabilityFilter.FLAGGED)
+                waitUntil { prepVm.uiState.value.visibleQuestions.size == 1 }
+                assertEquals(questionIds.first(), prepVm.uiState.value.visibleQuestions.first().id)
+
+                val q2 = runBlocking { repository.getQuestionsByIds(listOf(questionIds[1])) }.first()
+                prepVm.toggleQuestionFlagged(q2)
+                waitUntil { prepVm.uiState.value.flaggedCount == 2 }
+            } finally {
+                prepCollectJob.cancel()
+            }
+
+            // Unflag from the per-deck Flagged view
+            flaggedVm.unflagQuestion(questionIds.first())
+            waitUntil { flaggedVm.uiState.value.totalFlaggedCount == 1 }
+        } finally {
+            collectJob.cancel()
+        }
+    }
+}

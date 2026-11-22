@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.compose.runtime.Immutable
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -27,7 +28,8 @@ data class DeckEntity(
     ],
     indices = [
         Index(value = ["deckId"]),
-        Index(value = ["nextReviewAt"])
+        Index(value = ["nextReviewAt"]),
+        Index(value = ["isFlagged"])
     ]
 )
 data class QuestionEntity(
@@ -45,6 +47,7 @@ data class QuestionEntity(
     val lastReviewedAt: Long? = null,
     val lastResultCorrect: Boolean? = null,
     val isIncluded: Boolean = true,
+    val isFlagged: Boolean = false,
     val totalAttempts: Int = 0,
     val wrongCount: Int = 0,
     val lastWrongAt: Long? = null
@@ -81,15 +84,10 @@ data class DeckWithStats(
     val totalQuestions: Int,
     val activeQuestions: Int,
     val dueQuestions: Int,
-    val masteredQuestions: Int
+    val masteredQuestions: Int,
+    val flaggedQuestions: Int = 0,
+    val lastCompletedAt: Long? = null
 ) {
     val effectiveQuestionLimit: Int
         get() = if (activeQuestions > 0) minOf(questionLimit, activeQuestions) else minOf(questionLimit, totalQuestions)
 }
-
-data class DeckQuestionSearchRow(
-    val deckId: Long,
-    val prompt: String,
-    val payloadJson: String,
-    val explanation: String
-)

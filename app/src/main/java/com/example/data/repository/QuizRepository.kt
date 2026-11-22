@@ -64,31 +64,33 @@ class QuizRepository(
     fun observeFilteredDecksWithStats(
         nowMillis: Long = System.currentTimeMillis(),
         query: String
-    ): Flow<List<DeckWithStats>> = combine(
-        deckDao.observeDecksWithStats(nowMillis),
-        deckDao.observeAllQuestionSearchRows()
-    ) { decks, questionRows ->
-        val tokens = DeckSearchEngine.tokenize(query)
-        if (tokens.isEmpty()) {
-            decks
-        } else {
-            val rowsByDeck = questionRows.groupBy { it.deckId }
-            decks.filter { deck ->
-                DeckSearchEngine.matchesDeck(
-                    title = deck.title,
-                    description = deck.description,
-                    questions = rowsByDeck[deck.id].orEmpty(),
-                    normalizedTokens = tokens
-                )
+    ): Flow<List<DeckWithStats>> =
+        deckDao.observeDecksWithStats(nowMillis)
+            .map { decks ->
+                val tokens = DeckSearchEngine.tokenize(query)
+                if (tokens.isEmpty()) {
+                    decks
+                } else {
+                    decks.filter { deck ->
+                        DeckSearchEngine.matchesTitle(
+                            title = deck.title,
+                            normalizedTokens = tokens
+                        )
+                    }
+                }
             }
-        }
-    }.flowOn(Dispatchers.Default)
+            .flowOn(Dispatchers.Default)
 
     fun observeDeck(deckId: Long): Flow<DeckEntity?> =
         deckDao.observeDeck(deckId)
 
     fun observeQuestionsForDeck(deckId: Long): Flow<List<StudyQuestion>> =
         questionDao.observeQuestionsForDeck(deckId)
+            .map { list -> list.map { it.toDomain() } }
+            .flowOn(Dispatchers.Default)
+
+    fun observeFlaggedQuestionsForDeck(deckId: Long): Flow<List<StudyQuestion>> =
+        questionDao.observeFlaggedQuestionsForDeck(deckId)
             .map { list -> list.map { it.toDomain() } }
             .flowOn(Dispatchers.Default)
 
@@ -207,6 +209,7 @@ class QuizRepository(
     }
 
     suspend fun getDeckTitle(deckId: Long): String = withContext(Dispatchers.IO) {
+        if (deckId <= 0L) return@withContext ""
         deckDao.getDeckById(deckId)?.title.orEmpty()
     }
 
@@ -273,6 +276,10 @@ class QuizRepository(
         }
     }
 
+    suspend fun setQuestionFlagged(questionId: Long, flagged: Boolean) = withContext(Dispatchers.IO) {
+        questionDao.setQuestionFlagged(questionId, flagged)
+    }
+
     suspend fun getQuestionsByIds(ids: List<Long>): List<StudyQuestion> = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList()
         val byId = questionDao.getQuestionsByIds(ids).associateBy { it.id }
@@ -302,6 +309,7 @@ class QuizRepository(
         correctCount: Int,
         nowMillis: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
+        if (deckId <= 0L) return@withContext
         val deck = deckDao.getDeckById(deckId) ?: return@withContext
         studySessionDao.insertSession(
             StudySessionEntity(
@@ -331,6 +339,7 @@ class QuizRepository(
             lastReviewedAt = lastReviewedAt,
             lastResultCorrect = lastResultCorrect,
             isIncluded = isIncluded,
+            isFlagged = isFlagged,
             totalAttempts = totalAttempts,
             wrongCount = wrongCount,
             lastWrongAt = lastWrongAt

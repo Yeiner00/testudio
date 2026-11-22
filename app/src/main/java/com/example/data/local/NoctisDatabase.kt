@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuestionEntity::class,
         StudySessionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class NoctisDatabase : RoomDatabase() {
@@ -40,6 +40,13 @@ abstract class NoctisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN isFlagged INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_questions_isFlagged` ON `questions` (`isFlagged`)")
+            }
+        }
+
         fun getInstance(context: Context): NoctisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -47,7 +54,7 @@ abstract class NoctisDatabase : RoomDatabase() {
                     NoctisDatabase::class.java,
                     "noctis_quiz.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

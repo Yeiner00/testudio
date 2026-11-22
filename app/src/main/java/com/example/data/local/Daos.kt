@@ -24,7 +24,9 @@ interface DeckDao {
             COUNT(q.id) AS totalQuestions,
             SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
             SUM(CASE WHEN q.isIncluded = 1 AND q.nextReviewAt <= :nowMillis THEN 1 ELSE 0 END) AS dueQuestions,
-            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions
+            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions,
+            SUM(CASE WHEN q.isFlagged = 1 THEN 1 ELSE 0 END) AS flaggedQuestions,
+            (SELECT MAX(s.completedAt) FROM study_sessions s WHERE s.deckId = d.id) AS lastCompletedAt
         FROM decks d
         LEFT JOIN questions q ON d.id = q.deckId
         GROUP BY d.id
@@ -45,7 +47,9 @@ interface DeckDao {
             COUNT(q.id) AS totalQuestions,
             SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
             SUM(CASE WHEN q.isIncluded = 1 AND q.nextReviewAt <= :nowMillis THEN 1 ELSE 0 END) AS dueQuestions,
-            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions
+            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions,
+            SUM(CASE WHEN q.isFlagged = 1 THEN 1 ELSE 0 END) AS flaggedQuestions,
+            (SELECT MAX(s.completedAt) FROM study_sessions s WHERE s.deckId = d.id) AS lastCompletedAt
         FROM decks d
         LEFT JOIN questions q ON d.id = q.deckId
         GROUP BY d.id
@@ -65,9 +69,6 @@ interface DeckDao {
 
     @Query("UPDATE decks SET questionLimit = :limit WHERE id = :deckId")
     suspend fun updateQuestionLimit(deckId: Long, limit: Int)
-
-    @Query("SELECT deckId, prompt, payloadJson, explanation FROM questions")
-    fun observeAllQuestionSearchRows(): Flow<List<DeckQuestionSearchRow>>
 
     @Query("DELETE FROM decks WHERE id = :deckId")
     suspend fun deleteDeckById(deckId: Long)
@@ -98,6 +99,12 @@ interface QuestionDao {
 
     @Query("UPDATE questions SET isIncluded = :included WHERE id IN (:questionIds)")
     suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean)
+
+    @Query("UPDATE questions SET isFlagged = :flagged WHERE id = :questionId")
+    suspend fun setQuestionFlagged(questionId: Long, flagged: Boolean)
+
+    @Query("SELECT * FROM questions WHERE deckId = :deckId AND isFlagged = 1 ORDER BY id ASC")
+    fun observeFlaggedQuestionsForDeck(deckId: Long): Flow<List<QuestionEntity>>
 
     @Query(
         """

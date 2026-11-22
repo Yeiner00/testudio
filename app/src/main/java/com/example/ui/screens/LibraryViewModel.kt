@@ -28,6 +28,8 @@ data class LibraryUiState(
     val isLoading: Boolean = true,
     val searchQuery: String = "",
     val decks: List<DeckWithStats> = emptyList(),
+    val totalDecksCount: Int = 0,
+    val nowMillis: Long = System.currentTimeMillis(),
     val hasMoreDecks: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isImporting: Boolean = false,
@@ -81,6 +83,8 @@ class LibraryViewModel(
             ) { decks, totalCount ->
                 DecksSnapshot(
                     decks = decks,
+                    totalCount = totalCount,
+                    nowMillis = now,
                     hasMoreDecks = decks.size < totalCount
                 )
             }
@@ -90,6 +94,8 @@ class LibraryViewModel(
                     val sliced = filteredDecks.take(limit)
                     DecksSnapshot(
                         decks = sliced,
+                        totalCount = filteredDecks.size,
+                        nowMillis = now,
                         hasMoreDecks = sliced.size < filteredDecks.size
                     )
                 }
@@ -119,6 +125,8 @@ class LibraryViewModel(
             isLoading = false,
             searchQuery = query,
             decks = snapshot.decks,
+            totalDecksCount = snapshot.totalCount,
+            nowMillis = snapshot.nowMillis,
             hasMoreDecks = snapshot.hasMoreDecks,
             isLoadingMore = snapshot.isLoadingMore,
             isImporting = importing,
@@ -169,6 +177,8 @@ class LibraryViewModel(
 
     private data class DecksSnapshot(
         val decks: List<DeckWithStats>,
+        val totalCount: Int,
+        val nowMillis: Long,
         val hasMoreDecks: Boolean,
         val isLoadingMore: Boolean = false
     )

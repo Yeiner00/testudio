@@ -27,6 +27,8 @@ import com.example.ui.screens.DeckDetailsScreen
 import com.example.ui.screens.DeckDetailsViewModel
 import com.example.ui.screens.DeckPrepScreen
 import com.example.ui.screens.DeckPrepViewModel
+import com.example.ui.screens.FlaggedQuestionsScreen
+import com.example.ui.screens.FlaggedQuestionsViewModel
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LibraryViewModel
 import com.example.ui.screens.QuizSessionScreen
@@ -35,10 +37,12 @@ import com.example.ui.theme.NoctisQuizTheme
 
 object NoctisRoutes {
     const val LIBRARY = "library"
+    const val FLAGGED_QUESTIONS = "deck_flagged/{deckId}"
     const val DECK_EDIT = "deck_edit/{deckId}"
     const val DECK_DETAILS = "deck_details/{deckId}"
     const val QUIZ_SESSION = "quiz_session/{deckId}/{questionIds}"
 
+    fun deckFlagged(deckId: Long): String = "deck_flagged/$deckId"
     fun deckEdit(deckId: Long): String = "deck_edit/$deckId"
     fun deckDetails(deckId: Long): String = "deck_details/$deckId"
     fun quizSession(deckId: Long, questionIds: List<Long>): String =
@@ -107,6 +111,31 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenDetails = { deckId ->
                                 navController.navigate(NoctisRoutes.deckDetails(deckId))
+                            },
+                            onOpenDeckFlagged = { deckId ->
+                                navController.navigate(NoctisRoutes.deckFlagged(deckId))
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = NoctisRoutes.FLAGGED_QUESTIONS,
+                        arguments = listOf(
+                            navArgument("deckId") { type = NavType.LongType }
+                        )
+                    ) { backStackEntry ->
+                        val deckId = backStackEntry.arguments?.getLong("deckId") ?: -1L
+                        val factory = remember(deckId) {
+                            NoctisViewModelFactory(repository = repository, deckId = deckId)
+                        }
+                        val viewModel: FlaggedQuestionsViewModel = viewModel(factory = factory)
+                        FlaggedQuestionsScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
+                            onStartPractice = { targetDeckId, questionIds ->
+                                if (questionIds.isNotEmpty()) {
+                                    navController.navigate(NoctisRoutes.quizSession(targetDeckId, questionIds))
+                                }
                             }
                         )
                     }
