@@ -32,6 +32,7 @@ data class QuizSessionUiState(
     val deckTitle: String = "",
     val questions: List<StudyQuestion> = emptyList(),
     val currentIndex: Int = 0,
+    val highestVisitedIndex: Int = 0,
     val shuffledRightIndicesByQuestionId: Map<Long, List<Int>> = emptyMap(),
     val currentAnswer: UserAnswer? = null,
     val currentEvaluation: EvaluationResult? = null,
@@ -47,6 +48,7 @@ data class QuizSessionUiState(
     val currentQuestion: StudyQuestion? get() = questions.getOrNull(currentIndex)
     val totalCount: Int get() = questions.size
     val canGoPrevious: Boolean get() = currentIndex > 0
+    val canGoForward: Boolean get() = currentIndex < highestVisitedIndex
 }
 
 class QuizSessionViewModel(
@@ -95,6 +97,7 @@ class QuizSessionViewModel(
             deckTitle = title,
             questions = loaded,
             currentIndex = 0,
+            highestVisitedIndex = 0,
             shuffledRightIndicesByQuestionId = shuffledMap,
             currentAnswer = null,
             currentEvaluation = null,
@@ -230,6 +233,7 @@ class QuizSessionViewModel(
                     val nextQ = if (completed) null else current.questions.getOrNull(nextIdx)
                     current.copy(
                         currentIndex = if (completed) current.currentIndex else nextIdx,
+                        highestVisitedIndex = if (completed) current.highestVisitedIndex else maxOf(current.highestVisitedIndex, nextIdx),
                         currentAnswer = nextQ?.let { draftAnswersByQuestionId[it.id] },
                         currentEvaluation = null,
                         isReviewingAnswered = false,
@@ -315,11 +319,28 @@ class QuizSessionViewModel(
             _uiState.update { current ->
                 current.copy(
                     currentIndex = nextIdx,
+                    highestVisitedIndex = maxOf(current.highestVisitedIndex, nextIdx),
                     currentAnswer = existingRecord?.userAnswer ?: draftAnswersByQuestionId[nextQ.id],
                     currentEvaluation = existingRecord?.takeIf { it.revealed }?.evaluation,
                     isReviewingAnswered = existingRecord != null
                 )
             }
+        }
+    }
+
+    fun forwardQuestion() {
+        val state = _uiState.value
+        if (state.isSubmitting || !state.canGoForward) return
+        val nextIdx = state.currentIndex + 1
+        val nextQ = state.questions.getOrNull(nextIdx) ?: return
+        val existingRecord = state.records.lastOrNull { it.question.id == nextQ.id }
+        _uiState.update { current ->
+            current.copy(
+                currentIndex = nextIdx,
+                currentAnswer = existingRecord?.userAnswer ?: draftAnswersByQuestionId[nextQ.id],
+                currentEvaluation = existingRecord?.takeIf { it.revealed }?.evaluation,
+                isReviewingAnswered = existingRecord != null
+            )
         }
     }
 

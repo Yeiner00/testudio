@@ -98,6 +98,11 @@ class QuizSessionViewModelRobolectricTest {
 
         waitUntil { !viewModel.uiState.value.isLoading }
         assertFalse(viewModel.uiState.value.canGoPrevious)
+        assertFalse(viewModel.uiState.value.canGoForward)
+        assertEquals(0, viewModel.uiState.value.currentIndex)
+
+        // Trying to move forward on unanswered Q1 must be a no-op
+        viewModel.forwardQuestion()
         assertEquals(0, viewModel.uiState.value.currentIndex)
 
         // Answer Q1 blindly via Continuar (revealed = false)
@@ -106,6 +111,7 @@ class QuizSessionViewModelRobolectricTest {
         waitUntil { viewModel.uiState.value.currentIndex == 1 }
 
         assertTrue(viewModel.uiState.value.canGoPrevious)
+        assertFalse(viewModel.uiState.value.canGoForward)
         assertEquals(1, viewModel.uiState.value.records.size)
 
         // Pick a draft answer on Q2 without submitting yet, then navigate back to Q1
@@ -115,6 +121,7 @@ class QuizSessionViewModelRobolectricTest {
         viewModel.previousQuestion()
         val reviewBlindState = viewModel.uiState.value
         assertEquals(0, reviewBlindState.currentIndex)
+        assertTrue(reviewBlindState.canGoForward)
         assertTrue(reviewBlindState.isReviewingAnswered)
         assertNull(reviewBlindState.currentEvaluation)
         assertEquals(UserAnswer.SingleChoice(1), reviewBlindState.currentAnswer)
@@ -126,10 +133,11 @@ class QuizSessionViewModelRobolectricTest {
         assertEquals(UserAnswer.SingleChoice(1), viewModel.uiState.value.currentAnswer)
         assertEquals(1, viewModel.uiState.value.records.size)
 
-        // Returning forward to Q2 restores Q2's draft answer and interactive state
-        viewModel.nextQuestion()
+        // Returning forward to Q2 via forwardQuestion() restores Q2's draft answer and disables forward arrow again
+        viewModel.forwardQuestion()
         val backOnQ2 = viewModel.uiState.value
         assertEquals(1, backOnQ2.currentIndex)
+        assertFalse(backOnQ2.canGoForward)
         assertFalse(backOnQ2.isReviewingAnswered)
         assertNull(backOnQ2.currentEvaluation)
         assertEquals(UserAnswer.TrueFalse(false), backOnQ2.currentAnswer)
@@ -144,8 +152,10 @@ class QuizSessionViewModelRobolectricTest {
         // Step back to Q1 and forward to Q2: Q2 keeps its revealed evaluation
         viewModel.previousQuestion()
         assertEquals(0, viewModel.uiState.value.currentIndex)
-        viewModel.nextQuestion()
+        assertTrue(viewModel.uiState.value.canGoForward)
+        viewModel.forwardQuestion()
         assertEquals(1, viewModel.uiState.value.currentIndex)
+        assertFalse(viewModel.uiState.value.canGoForward)
         assertNotNull(viewModel.uiState.value.currentEvaluation)
         assertTrue(viewModel.uiState.value.isReviewingAnswered)
     }

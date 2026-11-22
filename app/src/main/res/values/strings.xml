@@ -113,10 +113,10 @@
     <string name="action_show_answer">Mostrar</string>
     <string name="action_next_question">Continuar</string>
     <string name="action_previous_question">Pregunta anterior</string>
+    <string name="action_forward_question">Siguiente pregunta</string>
     <string name="badge_review_readonly">Solo revisión</string>
     <string name="action_finish_quiz">Ver resumen</string>
     <string name="feedback_correct_title">¡Respuesta correcta!</string>
-    <string name="feedback_correct_subtitle">Intervalo de repetición ampliado automáticamente.</string>
     <string name="feedback_wrong_title">Respuesta incorrecta</string>
     <string name="badge_missed_correct">Faltó marcar</string>
     <string name="badge_your_choice">Tu elección</string>

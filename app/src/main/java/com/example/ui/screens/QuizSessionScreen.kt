@@ -14,13 +14,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,11 +37,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.AlertDialog
@@ -73,8 +77,15 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.EvaluationResult
@@ -173,7 +184,7 @@ fun QuizSessionScreen(
                             .testTag("quiz_back_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.action_exit),
                             tint = InkPrimary
                         )
@@ -191,21 +202,39 @@ fun QuizSessionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
                     modifier = Modifier
-                        .widthIn(max = 608.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            viewModel.previousQuestion()
+                        },
+                        enabled = uiState.canGoPrevious,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("previous_question_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_previous_question),
+                            tint = if (uiState.canGoPrevious) InkPrimary else InkSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
                     SegmentedQuizProgressBar(
                         totalSegments = uiState.totalCount,
                         activeSegments = uiState.currentIndex + 1,
                         modifier = Modifier.weight(1f)
                     )
+
+                    Spacer(modifier = Modifier.width(10.dp))
 
                     Text(
                         text = "${uiState.currentIndex + 1}/${uiState.totalCount}",
@@ -213,6 +242,24 @@ fun QuizSessionScreen(
                         color = InkSecondary,
                         modifier = Modifier.testTag("quiz_progress_counter")
                     )
+
+                    IconButton(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            viewModel.forwardQuestion()
+                        },
+                        enabled = uiState.canGoForward,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("forward_question_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = stringResource(R.string.action_forward_question),
+                            tint = if (uiState.canGoForward) InkPrimary else InkSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         },
@@ -238,11 +285,6 @@ fun QuizSessionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PreviousQuestionButton(
-                                enabled = uiState.canGoPrevious,
-                                onClick = { viewModel.previousQuestion() }
-                            )
-
                             OutlinedButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -297,11 +339,6 @@ fun QuizSessionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PreviousQuestionButton(
-                                enabled = uiState.canGoPrevious,
-                                onClick = { viewModel.previousQuestion() }
-                            )
-
                             Button(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -353,7 +390,7 @@ fun QuizSessionScreen(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
-            ) { (slotIndex, targetQuestionId) ->
+            ) { (_, targetQuestionId) ->
                 val isActiveSlot = targetQuestionId == question.id
                 val slotQuestion = if (isActiveSlot) {
                     question
@@ -379,100 +416,134 @@ fun QuizSessionScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 8.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(top = 12.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 13.dp, end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        IconButton(
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                viewModel.toggleFlagCurrent()
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("quiz_flag_button")
+                        val typeBadgeText = if (slotQuestion.payload is QuestionPayload.MultipleChoice) {
+                            stringResource(
+                                R.string.type_multiple_with_count,
+                                slotQuestion.payload.correctIndices.size
+                            )
+                        } else {
+                            stringResource(slotQuestion.type.labelRes)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = SurfaceMuted
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (slotQuestion.isFlagged) WarningAmberBg else SurfaceMuted,
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = if (slotQuestion.isFlagged) WarningAmberBorder else HairlineBorder
-                                ),
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (slotQuestion.isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
-                                        contentDescription = stringResource(
-                                            if (slotQuestion.isFlagged) R.string.action_unflag_question else R.string.action_flag_question
-                                        ),
-                                        tint = if (slotQuestion.isFlagged) WarningAmber else InkSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = typeBadgeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
                         }
 
-                        FlowRow(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val typeBadgeText = if (slotQuestion.payload is QuestionPayload.MultipleChoice) {
-                                stringResource(
-                                    R.string.type_multiple_with_count,
-                                    slotQuestion.payload.correctIndices.size
-                                )
-                            } else {
-                                stringResource(slotQuestion.type.labelRes)
-                            }
+                        if (slotLocked && slotEvaluation == null) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = SurfaceMuted
+                                color = SurfaceMuted,
+                                border = BorderStroke(1.dp, HairlineBorder)
                             ) {
                                 Text(
-                                    text = typeBadgeText,
+                                    text = stringResource(R.string.badge_review_readonly),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = InkSecondary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
+                        }
+                    }
 
-                            if (slotLocked && slotEvaluation == null) {
+                    val flagActionLabel = stringResource(
+                        if (slotQuestion.isFlagged) R.string.action_unflag_question else R.string.action_flag_question
+                    )
+                    val annotatedPrompt = remember(slotQuestion.prompt) {
+                        buildAnnotatedString {
+                            appendInlineContent("flag", "[flag]")
+                            append(slotQuestion.prompt)
+                        }
+                    }
+                    val inlineFlagContent = mapOf(
+                        "flag" to InlineTextContent(
+                            Placeholder(
+                                width = 40.sp,
+                                height = 28.sp,
+                                placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = SurfaceMuted,
-                                    border = BorderStroke(1.dp, HairlineBorder)
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (slotQuestion.isFlagged) WarningAmberBg else SurfaceMuted,
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (slotQuestion.isFlagged) WarningAmberBorder else HairlineBorder
+                                    ),
+                                    modifier = Modifier.size(width = 32.dp, height = 28.dp)
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.badge_review_readonly),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = InkSecondary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (slotQuestion.isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
+                                            contentDescription = null,
+                                            tint = if (slotQuestion.isFlagged) WarningAmber else InkSecondary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 11.dp, end = 20.dp)
+                    ) {
+                        Text(
+                            text = annotatedPrompt,
+                            inlineContent = inlineFlagContent,
+                            style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp),
+                            color = InkPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 9.dp, top = 9.dp)
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = flagActionLabel,
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        viewModel.toggleFlagCurrent()
+                                    }
+                                )
+                                .semantics { contentDescription = flagActionLabel }
+                                .testTag("quiz_flag_button")
+                        )
                     }
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
-                            text = "${slotIndex + 1}. ${slotQuestion.prompt}",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = InkPrimary
-                        )
 
                         when (val payload = slotQuestion.payload) {
                             is QuestionPayload.SingleChoice -> {
@@ -635,34 +706,6 @@ private fun SegmentedQuizProgressBar(
 }
 
 @Composable
-private fun PreviousQuestionButton(
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (enabled) HairlineBorderStrong else HairlineBorder
-        ),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .size(52.dp)
-            .minimumInteractiveComponentSize()
-            .testTag("previous_question_button")
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = stringResource(R.string.action_previous_question),
-            tint = if (enabled) InkPrimary else InkSecondary.copy(alpha = 0.45f),
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
 private fun EvaluationFeedbackBox(evaluation: EvaluationResult) {
     if (evaluation.isCorrect) {
         Surface(
@@ -674,27 +717,65 @@ private fun EvaluationFeedbackBox(evaluation: EvaluationResult) {
                 .testTag("feedback_correct_box")
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = CorrectGreen,
-                    modifier = Modifier.size(22.dp)
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(CorrectGreen)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.feedback_correct_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CorrectGreen
-                    )
-                    Text(
-                        text = stringResource(R.string.feedback_correct_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = InkSecondary
-                    )
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = CorrectGreen,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.feedback_correct_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CorrectGreen
+                        )
+                    }
+                    if (evaluation.explanation.isNotBlank()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = SurfaceWhite,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lightbulb,
+                                    contentDescription = null,
+                                    tint = InkPrimary,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .size(18.dp)
+                                )
+                                Text(
+                                    text = evaluation.explanation,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkSecondary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
