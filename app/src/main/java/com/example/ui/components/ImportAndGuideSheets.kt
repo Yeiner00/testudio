@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,7 +40,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +51,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +93,7 @@ fun ImportDeckModalSheet(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberFullHeightSheetState()
     var pastedJson by remember { mutableStateOf("") }
     var fileReadError by remember { mutableStateOf<String?>(null) }
 
@@ -296,8 +299,9 @@ fun JsonGuideModalSheet(
     onDismiss: () -> Unit,
     onTemplateCopied: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val clipboard = LocalClipboardManager.current
+    val sheetState = rememberFullHeightSheetState()
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -362,7 +366,11 @@ fun JsonGuideModalSheet(
 
             OutlinedButton(
                 onClick = {
-                    clipboard.setText(AnnotatedString(JsonDeckImporter.SAMPLE_TEMPLATE_JSON))
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(
+                            ClipEntry(ClipData.newPlainText("Testudio JSON", JsonDeckImporter.SAMPLE_TEMPLATE_JSON))
+                        )
+                    }
                     copiedFeedback = true
                     onTemplateCopied()
                 },
@@ -394,3 +402,11 @@ fun JsonGuideModalSheet(
         }
     }
 }
+
+/** Sheet that opens fully expanded and skips the half-open state. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberFullHeightSheetState(): SheetState = rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+)

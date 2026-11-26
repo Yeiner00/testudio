@@ -6,7 +6,7 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
     // Do not change: Android treats a different applicationId as a different app, so the
@@ -77,8 +77,11 @@ dependencies {
   // Only Moshi's Map/List adapters are used, so the core artifact is enough: moshi-kotlin pulls
   // in kotlin-reflect and the codegen processor had nothing to generate.
   implementation(libs.moshi)
+  testImplementation(platform(libs.androidx.compose.bom))
+  testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.junit)
   testImplementation(libs.robolectric)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
   ksp(libs.androidx.room.compiler)
 }
