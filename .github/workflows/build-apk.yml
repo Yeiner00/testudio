@@ -32,9 +32,6 @@ jobs:
           fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          if [ ! -f .env ] && [ -f .env.example ]; then
-            cp .env.example .env
-          fi
 
       - name: Accept Android SDK licenses
         run: |

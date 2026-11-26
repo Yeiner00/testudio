@@ -53,7 +53,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -73,7 +72,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +99,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.DeckWithStats
@@ -191,19 +190,10 @@ fun LibraryScreen(
         createDocumentLauncher.launch(exportFile.fileName)
     }
 
-    val shouldLoadMoreDecks by remember(uiState.hasMoreDecks, uiState.decks.size) {
-        derivedStateOf {
-            if (!uiState.hasMoreDecks) return@derivedStateOf false
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible >= (layoutInfo.totalItemsCount - 3).coerceAtLeast(0)
-        }
-    }
-
-    LaunchedEffect(shouldLoadMoreDecks) {
-        if (shouldLoadMoreDecks) {
-            viewModel.loadMoreDecks()
-        }
+    // Keeps "today / yesterday" labels correct when returning to the app on another day.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshNow()
+        onPauseOrDispose { }
     }
 
     LaunchedEffect(uiState.searchQuery) {
@@ -394,23 +384,6 @@ fun LibraryScreen(
                                         onExportClick = onExportClick,
                                         onDeleteClick = onDeleteClick
                                     )
-                                }
-
-                                if (uiState.hasMoreDecks || uiState.isLoadingMore) {
-                                    item(key = "decks_loading_more") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CircularProgressIndicator(
-                                                color = InkSecondary,
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -926,7 +899,7 @@ private fun rememberLastCompletedText(lastCompletedAt: Long?, nowMillis: Long): 
         daysDiff < 30 -> stringResource(R.string.deck_last_completed_days, daysDiff)
         else -> {
             val dateText = remember(lastCompletedAt) {
-                SimpleDateFormat("d MMM", Locale("es")).format(Date(lastCompletedAt))
+                SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(Date(lastCompletedAt))
             }
             stringResource(R.string.deck_last_completed_date, dateText)
         }

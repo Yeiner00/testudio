@@ -183,22 +183,6 @@ object JsonDeckImporter {
         }
     }
 
-    fun extractPayloadReadableText(payloadJson: String): String {
-        if (payloadJson.isBlank() || payloadJson == "{}") return ""
-        val map = runCatching { mapAdapter.fromJson(payloadJson) }.getOrNull() ?: return ""
-        val parts = mutableListOf<String>()
-        (map["options"] as? List<*>)?.forEach { item ->
-            item?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-        }
-        (map["pairs"] as? List<*>)?.forEach { entry ->
-            @Suppress("UNCHECKED_CAST")
-            val pairMap = entry as? Map<String, Any?> ?: return@forEach
-            pairMap["left"]?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-            pairMap["right"]?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-        }
-        return parts.joinToString(" ")
-    }
-
     private fun parseQuestion(qMap: Map<String, Any?>, number: Int): ParsedQuestion {
         val rawType = firstNonBlankString(qMap, "type", "tipo")?.lowercase()
             ?: throw IllegalArgumentException("Pregunta #$number: falta el campo \"type\".")

@@ -292,9 +292,21 @@ class QuizSessionViewModelRobolectricTest {
             second.join()
 
             assertTrue(freshRepository.isSeeded.value)
-            assertEquals(2, freshDb.deckDao().observeDecksCount().first())
+            assertEquals(2, freshDb.deckDao().observeDecksWithStats().first().size)
         } finally {
             freshDb.close()
         }
+    }
+
+    @Test
+    fun deckDetailsRanksOnlyQuestionsWithEnoughFailedAttempts() = runBlocking {
+        val failing = questionIds[0]
+        val tooFewAttempts = questionIds[1]
+        repeat(3) { repository.recordAnswer(failing, isCorrect = false, nowMillis = 10_000L + it) }
+        repeat(2) { repository.recordAnswer(tooFewAttempts, isCorrect = false, nowMillis = 20_000L + it) }
+
+        val details = repository.observeDeckDetails(deckId).first()
+
+        assertEquals(listOf(failing), details.mostFailedQuestions.map { it.id })
     }
 }
