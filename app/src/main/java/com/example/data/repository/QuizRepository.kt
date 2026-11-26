@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -37,6 +39,7 @@ data class DeckDetails(
 
 @Immutable
 data class ExportedDeckFile(
+    val deckId: Long,
     val fileName: String,
     val jsonContent: String
 )
@@ -46,6 +49,7 @@ class QuizRepository(
     private val questionDao: QuestionDao,
     private val studySessionDao: StudySessionDao
 ) {
+    private val seedMutex = Mutex()
     private val _isSeeded = MutableStateFlow(false)
     val isSeeded: StateFlow<Boolean> = _isSeeded.asStateFlow()
 
@@ -116,14 +120,15 @@ class QuizRepository(
         )
     }.flowOn(Dispatchers.Default)
 
-    suspend fun ensurePreloadedDecksSeeded(context: Context) {
+    suspend fun ensurePreloadedDecksSeeded(context: Context) = seedMutex.withLock {
+        if (_isSeeded.value) return@withLock
         val alreadySeeded = withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
             prefs.getBoolean("preloaded_decks_seeded_v1", false)
         }
         if (alreadySeeded) {
             _isSeeded.value = true
-            return
+            return@withLock
         }
 
         val now = System.currentTimeMillis()
@@ -228,6 +233,7 @@ class QuizRepository(
                 questions = domainQuestions
             )
             ExportedDeckFile(
+                deckId = deckId,
                 fileName = JsonDeckImporter.buildSuggestedFileName(deck.title),
                 jsonContent = json
             )
@@ -291,9 +297,9 @@ class QuizRepository(
         isCorrect: Boolean,
         nowMillis: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
-        val existing = questionDao.getQuestionById(questionId) ?: return@withContext
-        val updated = SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
-        questionDao.updateQuestion(updated)
+        questionDao.recordReview(questionId) { existing ->
+            SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
+        }
     }
 
     suspend fun resetDeckCooldowns(

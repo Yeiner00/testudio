@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class LibraryUiState(
@@ -267,5 +270,29 @@ class LibraryViewModel(
 
     fun consumePendingExport() {
         pendingExport.value = null
+    }
+
+    /**
+     * Writes the deck JSON to the destination chosen in the system file picker. The JSON is
+     * regenerated here instead of being kept in UI state, so the export still works if the
+     * Activity was recreated (rotation, or the system reclaiming memory) while the picker was open.
+     */
+    fun writeExportToUri(
+        deckId: Long,
+        uri: Uri,
+        contentResolver: ContentResolver,
+        successMessage: String,
+        errorMessage: String
+    ) {
+        viewModelScope.launch {
+            val result = repository.exportDeckToJson(deckId).mapCatching { exported ->
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                        writer.write(exported.jsonContent)
+                    } ?: error("No se pudo abrir el destino seleccionado.")
+                }
+            }
+            snackbarMessage.value = if (result.isSuccess) successMessage else errorMessage
+        }
     }
 }

@@ -78,6 +78,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,9 +88,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +138,8 @@ fun LibraryScreen(
     var showGuideSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
-    var pendingJsonToWrite by remember { mutableStateOf<String?>(null) }
+    // Saveable so it survives the Activity being recreated while the file picker is open.
+    var pendingExportDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
     val exportSuccessMessage = stringResource(R.string.export_json_success)
@@ -171,28 +171,22 @@ fun LibraryScreen(
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        val jsonContent = pendingJsonToWrite
-        pendingJsonToWrite = null
-        if (uri != null && jsonContent != null) {
-            coroutineScope.launch {
-                val writeResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-                            writer.write(jsonContent)
-                        } ?: error("No se pudo abrir el destino seleccionado.")
-                    }
-                }
-                writeResult.fold(
-                    onSuccess = { viewModel.showMessage(exportSuccessMessage) },
-                    onFailure = { viewModel.showMessage(exportErrorMessage) }
-                )
-            }
+        val deckId = pendingExportDeckId
+        pendingExportDeckId = null
+        if (uri != null && deckId != null) {
+            viewModel.writeExportToUri(
+                deckId = deckId,
+                uri = uri,
+                contentResolver = context.contentResolver,
+                successMessage = exportSuccessMessage,
+                errorMessage = exportErrorMessage
+            )
         }
     }
 
     LaunchedEffect(uiState.pendingExport) {
         val exportFile = uiState.pendingExport ?: return@LaunchedEffect
-        pendingJsonToWrite = exportFile.jsonContent
+        pendingExportDeckId = exportFile.deckId
         viewModel.consumePendingExport()
         createDocumentLauncher.launch(exportFile.fileName)
     }

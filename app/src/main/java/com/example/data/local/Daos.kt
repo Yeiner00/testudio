@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -91,8 +90,59 @@ interface QuestionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQuestions(questions: List<QuestionEntity>)
 
-    @Update
-    suspend fun updateQuestion(question: QuestionEntity)
+    /**
+     * Updates only the spaced-repetition columns. A full-row @Update here would overwrite
+     * isFlagged / isIncluded with stale values if they changed while the answer was being recorded.
+     */
+    @Query(
+        """
+        UPDATE questions SET
+            nextReviewAt = :nextReviewAt,
+            intervalMinutes = :intervalMinutes,
+            easeFactor = :easeFactor,
+            repetitions = :repetitions,
+            lapses = :lapses,
+            lastReviewedAt = :lastReviewedAt,
+            lastResultCorrect = :lastResultCorrect,
+            totalAttempts = :totalAttempts,
+            wrongCount = :wrongCount,
+            lastWrongAt = :lastWrongAt
+        WHERE id = :questionId
+        """
+    )
+    suspend fun updateReviewState(
+        questionId: Long,
+        nextReviewAt: Long,
+        intervalMinutes: Long,
+        easeFactor: Float,
+        repetitions: Int,
+        lapses: Int,
+        lastReviewedAt: Long?,
+        lastResultCorrect: Boolean?,
+        totalAttempts: Int,
+        wrongCount: Int,
+        lastWrongAt: Long?
+    )
+
+    /** Reads the question, computes its new review state and writes it back atomically. */
+    @Transaction
+    suspend fun recordReview(questionId: Long, schedule: (QuestionEntity) -> QuestionEntity) {
+        val existing = getQuestionById(questionId) ?: return
+        val updated = schedule(existing)
+        updateReviewState(
+            questionId = questionId,
+            nextReviewAt = updated.nextReviewAt,
+            intervalMinutes = updated.intervalMinutes,
+            easeFactor = updated.easeFactor,
+            repetitions = updated.repetitions,
+            lapses = updated.lapses,
+            lastReviewedAt = updated.lastReviewedAt,
+            lastResultCorrect = updated.lastResultCorrect,
+            totalAttempts = updated.totalAttempts,
+            wrongCount = updated.wrongCount,
+            lastWrongAt = updated.lastWrongAt
+        )
+    }
 
     @Query("UPDATE questions SET isIncluded = :included WHERE id = :questionId")
     suspend fun setQuestionIncluded(questionId: Long, included: Boolean)
