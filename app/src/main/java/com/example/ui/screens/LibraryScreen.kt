@@ -92,7 +92,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -278,7 +277,6 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.library_title),
                             style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 30.sp,
                                 lineHeight = 34.sp
@@ -331,7 +329,6 @@ fun LibraryScreen(
                                 Text(
                                     text = stringResource(R.string.section_my_decks),
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.SansSerif,
                                         fontWeight = FontWeight.SemiBold
                                     ),
                                     color = InkPrimary
@@ -661,7 +658,6 @@ private fun DeckCard(
                     Text(
                         text = deck.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold
                         ),
                         color = InkPrimary,
