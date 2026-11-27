@@ -27,6 +27,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A deck file picked by the user, already read into memory. */
+data class JsonFileContent(val name: String, val content: String)
+
+/** A picked file that could not be read or imported. */
+data class JsonFileError(val name: String, val message: String)
+
 @Immutable
 data class LibraryUiState(
     val isLoading: Boolean = true,
@@ -188,6 +194,68 @@ class LibraryViewModel(
                     importError.value = error.message ?: "Formato JSON no válido."
                 }
             )
+        }
+    }
+
+    /**
+     * Imports several deck files in one go. Each file is imported on its own, so one invalid
+     * file does not block the others. [onAllImported] runs only when every file succeeded;
+     * otherwise the failed files and their errors are shown in the import sheet.
+     */
+    fun importJsonFiles(
+        files: List<JsonFileContent>,
+        readErrors: List<JsonFileError> = emptyList(),
+        onAllImported: () -> Unit = {}
+    ) {
+        if (files.isEmpty() && readErrors.isEmpty()) return
+        viewModelScope.launch {
+            isImporting.value = true
+            importError.value = null
+            var importedDecks = 0
+            var importedQuestions = 0
+            val failures = readErrors.toMutableList()
+            for (file in files) {
+                repository.importDeckFromJson(file.content).fold(
+                    onSuccess = { (_, count) ->
+                        importedDecks++
+                        importedQuestions += count
+                    },
+                    onFailure = { error ->
+                        failures += JsonFileError(
+                            file.name,
+                            error.message ?: "Formato JSON no válido."
+                        )
+                    }
+                )
+            }
+            isImporting.value = false
+
+            if (importedDecks > 0) {
+                snackbarMessage.value = if (importedDecks == 1) {
+                    "Mazo importado con $importedQuestions preguntas"
+                } else {
+                    "$importedDecks mazos importados ($importedQuestions preguntas)"
+                }
+            }
+            if (failures.isEmpty()) {
+                onAllImported()
+            } else {
+                val header = if (importedDecks > 0) {
+                    "Se importaron $importedDecks de ${importedDecks + failures.size} archivos. No se pudieron importar:"
+                } else if (failures.size == 1) {
+                    null
+                } else {
+                    "No se pudo importar ningún archivo:"
+                }
+                importError.value = if (header == null) {
+                    "${failures[0].name}: ${failures[0].message}"
+                } else {
+                    buildString {
+                        append(header)
+                        failures.forEach { append("\n• ").append(it.name).append(": ").append(it.message) }
+                    }
+                }
+            }
         }
     }
 

@@ -1,7 +1,9 @@
 package com.example.ui.components
 
 import android.content.ClipData
+import android.content.ContentResolver
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -61,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.JsonDeckImporter
+import com.example.ui.screens.JsonFileContent
+import com.example.ui.screens.JsonFileError
 import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CobaltAccent
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +85,14 @@ import com.example.ui.theme.WrongRedBg
 import com.example.ui.theme.WrongRedBorder
 import kotlinx.coroutines.delay
 
+/** File name shown by the system picker, used to tell the user which file failed. */
+private fun displayNameOf(resolver: ContentResolver, uri: Uri): String? =
+    runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportDeckModalSheet(
@@ -89,31 +101,37 @@ fun ImportDeckModalSheet(
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
     onImportRawJson: (String) -> Unit,
+    onImportFiles: (files: List<JsonFileContent>, readErrors: List<JsonFileError>) -> Unit,
     onOpenGuide: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberFullHeightSheetState()
     var pastedJson by remember { mutableStateOf("") }
-    var fileReadError by remember { mutableStateOf<String?>(null) }
 
-    val openDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            fileReadError = null
+    val openDocumentsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
             onClearError()
             coroutineScope.launch {
-                val readResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                            ?: error("No se pudo abrir el archivo.")
+                val contents = mutableListOf<JsonFileContent>()
+                val readErrors = mutableListOf<JsonFileError>()
+                withContext(Dispatchers.IO) {
+                    uris.forEachIndexed { index, uri ->
+                        val name = displayNameOf(context.contentResolver, uri) ?: "Archivo ${index + 1}"
+                        runCatching {
+                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("No se pudo abrir el archivo.")
+                        }.fold(
+                            onSuccess = { contents += JsonFileContent(name, it) },
+                            onFailure = { err ->
+                                readErrors += JsonFileError(name, err.message ?: "Error al leer el archivo.")
+                            }
+                        )
                     }
                 }
-                readResult.fold(
-                    onSuccess = { content -> onImportRawJson(content) },
-                    onFailure = { err -> fileReadError = err.message ?: "Error al leer el archivo." }
-                )
+                onImportFiles(contents, readErrors)
             }
         }
     }
@@ -141,8 +159,9 @@ fun ImportDeckModalSheet(
 
             Surface(
                 onClick = {
-                    openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    openDocumentsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                 },
+                enabled = !isImporting,
                 shape = MaterialTheme.shapes.medium,
                 color = SurfaceMuted,
                 border = BorderStroke(1.dp, HairlineBorder),
@@ -189,7 +208,6 @@ fun ImportDeckModalSheet(
                 value = pastedJson,
                 onValueChange = {
                     pastedJson = it
-                    fileReadError = null
                     onClearError()
                 },
                 placeholder = {
@@ -219,7 +237,7 @@ fun ImportDeckModalSheet(
                     .testTag("paste_json_input")
             )
 
-            val visibleError = fileReadError ?: importError
+            val visibleError = importError
             AnimatedVisibility(visible = visibleError != null) {
                 Surface(
                     shape = MaterialTheme.shapes.small,

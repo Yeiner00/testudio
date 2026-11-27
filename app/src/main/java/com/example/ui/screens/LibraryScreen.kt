@@ -407,6 +407,11 @@ fun LibraryScreen(
                     showImportSheet = false
                 }
             },
+            onImportFiles = { files, readErrors ->
+                viewModel.importJsonFiles(files, readErrors) {
+                    showImportSheet = false
+                }
+            },
             onOpenGuide = { showGuideSheet = true }
         )
     }

@@ -47,8 +47,8 @@
 
     <!-- Import & Guide -->
     <string name="import_sheet_title">Importar mazo JSON</string>
-    <string name="import_from_file">Seleccionar archivo .json</string>
-    <string name="import_from_file_desc">Abre un archivo guardado en tu dispositivo sin conexión</string>
+    <string name="import_from_file">Seleccionar archivos .json</string>
+    <string name="import_from_file_desc">Elige uno o varios mazos guardados en tu dispositivo</string>
     <string name="import_paste_label">O pega el contenido JSON aquí</string>
     <string name="import_paste_hint">{\n  "title": "Mi mazo",\n  "questions": [ ... ]\n}</string>
     <string name="action_import_text">Importar JSON pegado</string>
