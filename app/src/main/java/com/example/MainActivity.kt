@@ -12,16 +12,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.remember
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.data.local.NoctisDatabase
-import com.example.data.repository.QuizRepository
 import com.example.ui.NoctisViewModelFactory
 import com.example.ui.screens.DeckDetailsScreen
 import com.example.ui.screens.DeckDetailsViewModel
@@ -61,16 +57,9 @@ class MainActivity : ComponentActivity() {
             )
         )
 
-        val db = NoctisDatabase.getInstance(applicationContext)
-        val repository = QuizRepository(
-            deckDao = db.deckDao(),
-            questionDao = db.questionDao(),
-            studySessionDao = db.studySessionDao()
-        )
-
-        lifecycleScope.launch {
-            repository.ensurePreloadedDecksSeeded(applicationContext)
-        }
+        val app = application as TestudioApplication
+        val repository = app.repository
+        app.ensureSeeded()
 
         setContent {
             NoctisQuizTheme {
@@ -79,21 +68,23 @@ class MainActivity : ComponentActivity() {
                 NavHost(
                     navController = navController,
                     startDestination = NoctisRoutes.LIBRARY,
+                    // Short transitions keep navigation feeling instant while still giving
+                    // a sense of direction.
                     enterTransition = {
-                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 12 }
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
                     },
                     exitTransition = {
-                        fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
                     },
                     popEnterTransition = {
-                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
                     },
                     popExitTransition = {
-                        fadeOut(tween(240, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 }
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
                     }
                 ) {
                     composable(NoctisRoutes.LIBRARY) {

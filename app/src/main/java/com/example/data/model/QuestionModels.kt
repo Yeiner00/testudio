@@ -73,6 +73,10 @@ data class EvaluationResult(
     val explanation: String
 )
 
+/** A question was failed last time, or has lapsed and not been answered correctly since. */
+fun needsReinforcement(lastResultCorrect: Boolean?, lapses: Int, repetitions: Int): Boolean =
+    lastResultCorrect == false || (lapses > 0 && repetitions == 0)
+
 @Immutable
 data class StudyQuestion(
     val id: Long,
@@ -95,7 +99,7 @@ data class StudyQuestion(
     val lastWrongAt: Long? = null
 ) {
     fun isDue(nowMillis: Long): Boolean = nextReviewAt <= nowMillis
-    fun needsReinforcement(): Boolean = lastResultCorrect == false || (lapses > 0 && repetitions == 0)
+    fun needsReinforcement(): Boolean = needsReinforcement(lastResultCorrect, lapses, repetitions)
     val failureRate: Double
         get() = if (totalAttempts <= 0) 0.0 else wrongCount.toDouble() / totalAttempts.toDouble()
 }

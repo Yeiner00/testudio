@@ -10,9 +10,9 @@ import com.example.data.local.QuestionEntity
 import com.example.data.local.StudySessionDao
 import com.example.data.local.StudySessionEntity
 import com.example.data.model.DeckLaunchResult
+import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
-import com.example.domain.DeckSearchEngine
 import com.example.domain.JsonDeckImporter
 import com.example.domain.SpacedRepetitionEngine
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 @Immutable
@@ -37,6 +40,7 @@ data class DeckDetails(
 
 @Immutable
 data class ExportedDeckFile(
+    val deckId: Long,
     val fileName: String,
     val jsonContent: String
 )
@@ -46,40 +50,12 @@ class QuizRepository(
     private val questionDao: QuestionDao,
     private val studySessionDao: StudySessionDao
 ) {
+    private val seedMutex = Mutex()
     private val _isSeeded = MutableStateFlow(false)
     val isSeeded: StateFlow<Boolean> = _isSeeded.asStateFlow()
 
-    fun observeDecksCount(): Flow<Int> =
-        deckDao.observeDecksCount()
-
-    fun observeDecksWithStatsPaged(
-        nowMillis: Long = System.currentTimeMillis(),
-        limit: Int
-    ): Flow<List<DeckWithStats>> =
-        deckDao.observeDecksWithStatsPaged(nowMillis, limit)
-
-    fun observeDecksWithStats(nowMillis: Long = System.currentTimeMillis()): Flow<List<DeckWithStats>> =
-        deckDao.observeDecksWithStats(nowMillis)
-
-    fun observeFilteredDecksWithStats(
-        nowMillis: Long = System.currentTimeMillis(),
-        query: String
-    ): Flow<List<DeckWithStats>> =
-        deckDao.observeDecksWithStats(nowMillis)
-            .map { decks ->
-                val tokens = DeckSearchEngine.tokenize(query)
-                if (tokens.isEmpty()) {
-                    decks
-                } else {
-                    decks.filter { deck ->
-                        DeckSearchEngine.matchesTitle(
-                            title = deck.title,
-                            normalizedTokens = tokens
-                        )
-                    }
-                }
-            }
-            .flowOn(Dispatchers.Default)
+    fun observeDecksWithStats(): Flow<List<DeckWithStats>> =
+        deckDao.observeDecksWithStats()
 
     fun observeDeck(deckId: Long): Flow<DeckEntity?> =
         deckDao.observeDeck(deckId)
@@ -96,7 +72,8 @@ class QuizRepository(
 
     fun observeDeckDetails(deckId: Long): Flow<DeckDetails> = combine(
         deckDao.observeDeck(deckId),
-        questionDao.observeQuestionsForDeck(deckId),
+        // Only questions that can rank as "most failed" are loaded and parsed, not the whole deck.
+        questionDao.observeFailedQuestionsForDeck(deckId, SpacedRepetitionEngine.MIN_ATTEMPTS_FOR_RANKING),
         studySessionDao.observeSessionsForDeck(deckId)
     ) { deck, questionEntities, sessions ->
         val domainQuestions = questionEntities.map { it.toDomain() }
@@ -116,14 +93,15 @@ class QuizRepository(
         )
     }.flowOn(Dispatchers.Default)
 
-    suspend fun ensurePreloadedDecksSeeded(context: Context) {
+    suspend fun ensurePreloadedDecksSeeded(context: Context) = seedMutex.withLock {
+        if (_isSeeded.value) return@withLock
         val alreadySeeded = withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("testudio_prefs", Context.MODE_PRIVATE)
             prefs.getBoolean("preloaded_decks_seeded_v1", false)
         }
         if (alreadySeeded) {
             _isSeeded.value = true
-            return
+            return@withLock
         }
 
         val now = System.currentTimeMillis()
@@ -228,6 +206,7 @@ class QuizRepository(
                 questions = domainQuestions
             )
             ExportedDeckFile(
+                deckId = deckId,
                 fileName = JsonDeckImporter.buildSuggestedFileName(deck.title),
                 jsonContent = json
             )
@@ -291,9 +270,9 @@ class QuizRepository(
         isCorrect: Boolean,
         nowMillis: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
-        val existing = questionDao.getQuestionById(questionId) ?: return@withContext
-        val updated = SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
-        questionDao.updateQuestion(updated)
+        questionDao.recordReview(questionId) { existing ->
+            SpacedRepetitionEngine.scheduleNext(existing, isCorrect, nowMillis)
+        }
     }
 
     suspend fun resetDeckCooldowns(
@@ -322,6 +301,22 @@ class QuizRepository(
         )
     }
 
+    /**
+     * Room re-emits the whole question list whenever any question changes (e.g. toggling a flag),
+     * and parsing every payload JSON again each time is wasted work. A question's payload never
+     * changes after import, so the parsed value is reused while its JSON is the same.
+     */
+    private val payloadCache = ConcurrentHashMap<Long, Pair<String, QuestionPayload>>()
+
+    private fun parsePayloadCached(questionId: Long, type: QuestionType, payloadJson: String): QuestionPayload {
+        payloadCache[questionId]?.let { (cachedJson, payload) ->
+            if (cachedJson == payloadJson) return payload
+        }
+        return JsonDeckImporter.deserializePayload(type, payloadJson).also {
+            payloadCache[questionId] = payloadJson to it
+        }
+    }
+
     private fun QuestionEntity.toDomain(): StudyQuestion {
         val qType = QuestionType.fromStorageKey(type)
         return StudyQuestion(
@@ -329,7 +324,7 @@ class QuizRepository(
             deckId = deckId,
             type = qType,
             prompt = prompt,
-            payload = JsonDeckImporter.deserializePayload(qType, payloadJson),
+            payload = parsePayloadCached(id, qType, payloadJson),
             explanation = explanation,
             nextReviewAt = nextReviewAt,
             intervalMinutes = intervalMinutes,

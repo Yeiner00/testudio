@@ -83,8 +83,6 @@ data class DeckWithStats(
     val questionLimit: Int,
     val totalQuestions: Int,
     val activeQuestions: Int,
-    val dueQuestions: Int,
-    val masteredQuestions: Int,
     val flaggedQuestions: Int = 0,
     val lastCompletedAt: Long? = null
 ) {

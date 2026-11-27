@@ -254,4 +254,59 @@ class QuizSessionViewModelRobolectricTest {
             collectJob.cancel()
         }
     }
+
+    @Test
+    fun recordAnswerKeepsFlagAndInclusionAndUpdatesReviewState() = runBlocking {
+        val questionId = questionIds.first()
+        repository.setQuestionFlagged(questionId, true)
+        repository.setQuestionIncluded(questionId, false)
+
+        repository.recordAnswer(questionId, isCorrect = false, nowMillis = 5_000L)
+
+        val updated = database.questionDao().getQuestionById(questionId)!!
+        assertTrue(updated.isFlagged)
+        assertFalse(updated.isIncluded)
+        assertEquals(1, updated.totalAttempts)
+        assertEquals(1, updated.wrongCount)
+        assertEquals(1, updated.lapses)
+        assertEquals(false, updated.lastResultCorrect)
+        assertEquals(5_000L, updated.lastWrongAt)
+    }
+
+    @Test
+    fun concurrentSeedingInsertsPreloadedDecksOnlyOnce() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val freshDb = Room.inMemoryDatabaseBuilder(context, NoctisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val freshRepository = QuizRepository(
+                deckDao = freshDb.deckDao(),
+                questionDao = freshDb.questionDao(),
+                studySessionDao = freshDb.studySessionDao()
+            )
+            // Simulates the Activity being recreated (e.g. rotation) while seeding is running.
+            val first = launch(Dispatchers.Default) { freshRepository.ensurePreloadedDecksSeeded(context) }
+            val second = launch(Dispatchers.Default) { freshRepository.ensurePreloadedDecksSeeded(context) }
+            first.join()
+            second.join()
+
+            assertTrue(freshRepository.isSeeded.value)
+            assertEquals(2, freshDb.deckDao().observeDecksWithStats().first().size)
+        } finally {
+            freshDb.close()
+        }
+    }
+
+    @Test
+    fun deckDetailsRanksOnlyQuestionsWithEnoughFailedAttempts() = runBlocking {
+        val failing = questionIds[0]
+        val tooFewAttempts = questionIds[1]
+        repeat(3) { repository.recordAnswer(failing, isCorrect = false, nowMillis = 10_000L + it) }
+        repeat(2) { repository.recordAnswer(tooFewAttempts, isCorrect = false, nowMillis = 20_000L + it) }
+
+        val details = repository.observeDeckDetails(deckId).first()
+
+        assertEquals(listOf(failing), details.mostFailedQuestions.map { it.id })
+    }
 }

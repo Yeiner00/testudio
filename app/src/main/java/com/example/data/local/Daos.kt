@@ -2,17 +2,12 @@ package com.example.data.local
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DeckDao {
-    @Query("SELECT COUNT(*) FROM decks")
-    fun observeDecksCount(): Flow<Int>
-
     @Query(
         """
         SELECT 
@@ -23,31 +18,6 @@ interface DeckDao {
             d.questionLimit,
             COUNT(q.id) AS totalQuestions,
             SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
-            SUM(CASE WHEN q.isIncluded = 1 AND q.nextReviewAt <= :nowMillis THEN 1 ELSE 0 END) AS dueQuestions,
-            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions,
-            SUM(CASE WHEN q.isFlagged = 1 THEN 1 ELSE 0 END) AS flaggedQuestions,
-            (SELECT MAX(s.completedAt) FROM study_sessions s WHERE s.deckId = d.id) AS lastCompletedAt
-        FROM decks d
-        LEFT JOIN questions q ON d.id = q.deckId
-        GROUP BY d.id
-        ORDER BY d.createdAt DESC
-        LIMIT :limit
-        """
-    )
-    fun observeDecksWithStatsPaged(nowMillis: Long, limit: Int): Flow<List<DeckWithStats>>
-
-    @Query(
-        """
-        SELECT 
-            d.id,
-            d.title,
-            d.description,
-            d.createdAt,
-            d.questionLimit,
-            COUNT(q.id) AS totalQuestions,
-            SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
-            SUM(CASE WHEN q.isIncluded = 1 AND q.nextReviewAt <= :nowMillis THEN 1 ELSE 0 END) AS dueQuestions,
-            SUM(CASE WHEN q.repetitions >= 2 THEN 1 ELSE 0 END) AS masteredQuestions,
             SUM(CASE WHEN q.isFlagged = 1 THEN 1 ELSE 0 END) AS flaggedQuestions,
             (SELECT MAX(s.completedAt) FROM study_sessions s WHERE s.deckId = d.id) AS lastCompletedAt
         FROM decks d
@@ -56,7 +26,7 @@ interface DeckDao {
         ORDER BY d.createdAt DESC
         """
     )
-    fun observeDecksWithStats(nowMillis: Long): Flow<List<DeckWithStats>>
+    fun observeDecksWithStats(): Flow<List<DeckWithStats>>
 
     @Query("SELECT * FROM decks WHERE id = :deckId")
     fun observeDeck(deckId: Long): Flow<DeckEntity?>
@@ -64,7 +34,7 @@ interface DeckDao {
     @Query("SELECT * FROM decks WHERE id = :deckId")
     suspend fun getDeckById(deckId: Long): DeckEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertDeck(deck: DeckEntity): Long
 
     @Query("UPDATE decks SET questionLimit = :limit WHERE id = :deckId")
@@ -88,11 +58,62 @@ interface QuestionDao {
     @Query("SELECT * FROM questions WHERE id = :questionId")
     suspend fun getQuestionById(questionId: Long): QuestionEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertQuestions(questions: List<QuestionEntity>)
 
-    @Update
-    suspend fun updateQuestion(question: QuestionEntity)
+    /**
+     * Updates only the spaced-repetition columns. A full-row @Update here would overwrite
+     * isFlagged / isIncluded with stale values if they changed while the answer was being recorded.
+     */
+    @Query(
+        """
+        UPDATE questions SET
+            nextReviewAt = :nextReviewAt,
+            intervalMinutes = :intervalMinutes,
+            easeFactor = :easeFactor,
+            repetitions = :repetitions,
+            lapses = :lapses,
+            lastReviewedAt = :lastReviewedAt,
+            lastResultCorrect = :lastResultCorrect,
+            totalAttempts = :totalAttempts,
+            wrongCount = :wrongCount,
+            lastWrongAt = :lastWrongAt
+        WHERE id = :questionId
+        """
+    )
+    suspend fun updateReviewState(
+        questionId: Long,
+        nextReviewAt: Long,
+        intervalMinutes: Long,
+        easeFactor: Float,
+        repetitions: Int,
+        lapses: Int,
+        lastReviewedAt: Long?,
+        lastResultCorrect: Boolean?,
+        totalAttempts: Int,
+        wrongCount: Int,
+        lastWrongAt: Long?
+    )
+
+    /** Reads the question, computes its new review state and writes it back atomically. */
+    @Transaction
+    suspend fun recordReview(questionId: Long, schedule: (QuestionEntity) -> QuestionEntity) {
+        val existing = getQuestionById(questionId) ?: return
+        val updated = schedule(existing)
+        updateReviewState(
+            questionId = questionId,
+            nextReviewAt = updated.nextReviewAt,
+            intervalMinutes = updated.intervalMinutes,
+            easeFactor = updated.easeFactor,
+            repetitions = updated.repetitions,
+            lapses = updated.lapses,
+            lastReviewedAt = updated.lastReviewedAt,
+            lastResultCorrect = updated.lastResultCorrect,
+            totalAttempts = updated.totalAttempts,
+            wrongCount = updated.wrongCount,
+            lastWrongAt = updated.lastWrongAt
+        )
+    }
 
     @Query("UPDATE questions SET isIncluded = :included WHERE id = :questionId")
     suspend fun setQuestionIncluded(questionId: Long, included: Boolean)
@@ -102,6 +123,15 @@ interface QuestionDao {
 
     @Query("UPDATE questions SET isFlagged = :flagged WHERE id = :questionId")
     suspend fun setQuestionFlagged(questionId: Long, flagged: Boolean)
+
+    /** Questions with enough attempts and at least one failure: candidates for "most failed". */
+    @Query(
+        """
+        SELECT * FROM questions
+        WHERE deckId = :deckId AND totalAttempts >= :minAttempts AND wrongCount > 0
+        """
+    )
+    fun observeFailedQuestionsForDeck(deckId: Long, minAttempts: Int): Flow<List<QuestionEntity>>
 
     @Query("SELECT * FROM questions WHERE deckId = :deckId AND isFlagged = 1 ORDER BY id ASC")
     fun observeFlaggedQuestionsForDeck(deckId: Long): Flow<List<QuestionEntity>>

@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +56,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,21 +98,6 @@ fun DeckPrepScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    val shouldLoadMoreQuestions by remember(uiState.hasMoreQuestions, uiState.visibleQuestions.size) {
-        derivedStateOf {
-            if (!uiState.hasMoreQuestions) return@derivedStateOf false
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible >= (layoutInfo.totalItemsCount - 5).coerceAtLeast(0)
-        }
-    }
-
-    LaunchedEffect(shouldLoadMoreQuestions) {
-        if (shouldLoadMoreQuestions) {
-            viewModel.loadMoreQuestions()
-        }
-    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshNow()
@@ -423,23 +406,6 @@ fun DeckPrepScreen(
                             onToggle = onToggle,
                             onToggleFlag = onToggleFlag
                         )
-                    }
-
-                    if (uiState.hasMoreQuestions) {
-                        item(key = "questions_loading_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = InkSecondary,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }

@@ -27,7 +27,6 @@ data class DeckPrepUiState(
     val deckTitle: String = "",
     val totalCount: Int = 0,
     val visibleQuestions: List<StudyQuestion> = emptyList(),
-    val hasMoreQuestions: Boolean = false,
     val availabilityFilter: AvailabilityFilter = AvailabilityFilter.ALL,
     val typeFilter: QuestionType? = null,
     val nowMillis: Long = System.currentTimeMillis(),
@@ -48,14 +47,9 @@ class DeckPrepViewModel(
     private val repository: QuizRepository
 ) : ViewModel() {
 
-    companion object {
-        const val QUESTION_PAGE_SIZE = 25
-    }
-
     private val availabilityFilter = MutableStateFlow(AvailabilityFilter.ALL)
     private val typeFilter = MutableStateFlow<QuestionType?>(null)
     private val nowMillis = MutableStateFlow(System.currentTimeMillis())
-    private val visibleLimit = MutableStateFlow(QUESTION_PAGE_SIZE)
     private val snackbarMessage = MutableStateFlow<String?>(null)
 
     @Volatile
@@ -64,8 +58,8 @@ class DeckPrepViewModel(
     val uiState: StateFlow<DeckPrepUiState> = combine(
         repository.observeDeck(deckId),
         repository.observeQuestionsForDeck(deckId),
-        combine(availabilityFilter, typeFilter, nowMillis, visibleLimit, snackbarMessage) { avail, type, now, limit, msg ->
-            FilterParams(avail, type, now, limit, msg)
+        combine(availabilityFilter, typeFilter, nowMillis, snackbarMessage) { avail, type, now, msg ->
+            FilterParams(avail, type, now, msg)
         }
     ) { deck, questions, params ->
         val dueQuestions = questions.filter { it.isDue(params.now) }
@@ -88,8 +82,7 @@ class DeckPrepViewModel(
         DeckPrepUiState(
             deckTitle = deck?.title.orEmpty(),
             totalCount = questions.size,
-            visibleQuestions = filtered.take(params.limit),
-            hasMoreQuestions = filtered.size > params.limit,
+            visibleQuestions = filtered,
             availabilityFilter = params.availability,
             typeFilter = params.type,
             nowMillis = params.now,
@@ -113,20 +106,12 @@ class DeckPrepViewModel(
         nowMillis.value = System.currentTimeMillis()
     }
 
-    fun loadMoreQuestions() {
-        if (uiState.value.hasMoreQuestions) {
-            visibleLimit.value += QUESTION_PAGE_SIZE
-        }
-    }
-
     fun setAvailabilityFilter(filter: AvailabilityFilter) {
         availabilityFilter.value = filter
-        visibleLimit.value = QUESTION_PAGE_SIZE
     }
 
     fun setTypeFilter(type: QuestionType?) {
         typeFilter.value = type
-        visibleLimit.value = QUESTION_PAGE_SIZE
     }
 
     fun toggleQuestionIncluded(question: StudyQuestion) {
@@ -171,7 +156,6 @@ class DeckPrepViewModel(
         val availability: AvailabilityFilter,
         val type: QuestionType?,
         val now: Long,
-        val limit: Int,
         val snackbarMessage: String?
     )
 }

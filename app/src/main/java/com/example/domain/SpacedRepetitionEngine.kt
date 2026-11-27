@@ -2,6 +2,7 @@ package com.example.domain
 
 import com.example.data.local.QuestionEntity
 import com.example.data.model.StudyQuestion
+import com.example.data.model.needsReinforcement
 import kotlin.math.roundToLong
 import kotlin.random.Random
 
@@ -81,7 +82,7 @@ object SpacedRepetitionEngine {
         val cooldownTier = mutableListOf<QuestionEntity>()
 
         for (q in candidates) {
-            val isFailed = q.lastResultCorrect == false || (q.lapses > 0 && q.repetitions == 0)
+            val isFailed = needsReinforcement(q.lastResultCorrect, q.lapses, q.repetitions)
             val isDue = q.nextReviewAt <= nowMillis
             when {
                 isFailed && isDue -> failedDueTier += q

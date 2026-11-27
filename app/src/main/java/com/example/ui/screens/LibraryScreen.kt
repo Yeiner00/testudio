@@ -53,7 +53,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -73,11 +72,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,12 +86,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -103,6 +99,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.DeckWithStats
@@ -140,7 +137,8 @@ fun LibraryScreen(
     var showGuideSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
-    var pendingJsonToWrite by remember { mutableStateOf<String?>(null) }
+    // Saveable so it survives the Activity being recreated while the file picker is open.
+    var pendingExportDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
     val exportSuccessMessage = stringResource(R.string.export_json_success)
@@ -172,45 +170,30 @@ fun LibraryScreen(
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        val jsonContent = pendingJsonToWrite
-        pendingJsonToWrite = null
-        if (uri != null && jsonContent != null) {
-            coroutineScope.launch {
-                val writeResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-                            writer.write(jsonContent)
-                        } ?: error("No se pudo abrir el destino seleccionado.")
-                    }
-                }
-                writeResult.fold(
-                    onSuccess = { viewModel.showMessage(exportSuccessMessage) },
-                    onFailure = { viewModel.showMessage(exportErrorMessage) }
-                )
-            }
+        val deckId = pendingExportDeckId
+        pendingExportDeckId = null
+        if (uri != null && deckId != null) {
+            viewModel.writeExportToUri(
+                deckId = deckId,
+                uri = uri,
+                contentResolver = context.contentResolver,
+                successMessage = exportSuccessMessage,
+                errorMessage = exportErrorMessage
+            )
         }
     }
 
     LaunchedEffect(uiState.pendingExport) {
         val exportFile = uiState.pendingExport ?: return@LaunchedEffect
-        pendingJsonToWrite = exportFile.jsonContent
+        pendingExportDeckId = exportFile.deckId
         viewModel.consumePendingExport()
         createDocumentLauncher.launch(exportFile.fileName)
     }
 
-    val shouldLoadMoreDecks by remember(uiState.hasMoreDecks, uiState.decks.size) {
-        derivedStateOf {
-            if (!uiState.hasMoreDecks) return@derivedStateOf false
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible >= (layoutInfo.totalItemsCount - 3).coerceAtLeast(0)
-        }
-    }
-
-    LaunchedEffect(shouldLoadMoreDecks) {
-        if (shouldLoadMoreDecks) {
-            viewModel.loadMoreDecks()
-        }
+    // Keeps "today / yesterday" labels correct when returning to the app on another day.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshNow()
+        onPauseOrDispose { }
     }
 
     LaunchedEffect(uiState.searchQuery) {
@@ -278,7 +261,6 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.library_title),
                             style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 30.sp,
                                 lineHeight = 34.sp
@@ -331,7 +313,6 @@ fun LibraryScreen(
                                 Text(
                                     text = stringResource(R.string.section_my_decks),
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.SansSerif,
                                         fontWeight = FontWeight.SemiBold
                                     ),
                                     color = InkPrimary
@@ -403,23 +384,6 @@ fun LibraryScreen(
                                         onExportClick = onExportClick,
                                         onDeleteClick = onDeleteClick
                                     )
-                                }
-
-                                if (uiState.hasMoreDecks || uiState.isLoadingMore) {
-                                    item(key = "decks_loading_more") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CircularProgressIndicator(
-                                                color = InkSecondary,
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -661,7 +625,6 @@ private fun DeckCard(
                     Text(
                         text = deck.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold
                         ),
                         color = InkPrimary,
@@ -936,7 +899,7 @@ private fun rememberLastCompletedText(lastCompletedAt: Long?, nowMillis: Long): 
         daysDiff < 30 -> stringResource(R.string.deck_last_completed_days, daysDiff)
         else -> {
             val dateText = remember(lastCompletedAt) {
-                SimpleDateFormat("d MMM", Locale("es")).format(Date(lastCompletedAt))
+                SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(Date(lastCompletedAt))
             }
             stringResource(R.string.deck_last_completed_date, dateText)
         }
