@@ -68,21 +68,23 @@ class MainActivity : ComponentActivity() {
                 NavHost(
                     navController = navController,
                     startDestination = NoctisRoutes.LIBRARY,
+                    // Short transitions keep navigation feeling instant while still giving
+                    // a sense of direction.
                     enterTransition = {
-                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 12 }
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
                     },
                     exitTransition = {
-                        fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
                     },
                     popEnterTransition = {
-                        fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 20 }
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
                     },
                     popExitTransition = {
-                        fadeOut(tween(240, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 }
+                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
                     }
                 ) {
                     composable(NoctisRoutes.LIBRARY) {

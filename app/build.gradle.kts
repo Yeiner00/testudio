@@ -77,6 +77,9 @@ dependencies {
   // Only Moshi's Map/List adapters are used, so the core artifact is enough: moshi-kotlin pulls
   // in kotlin-reflect and the codegen processor had nothing to generate.
   implementation(libs.moshi)
+  // Installs the baseline profile (src/main/baseline-prof.txt) on sideloaded installs too, so
+  // the app code is AOT-compiled instead of running interpreted/JIT on the first launches.
+  implementation(libs.androidx.profileinstaller)
   testImplementation(platform(libs.androidx.compose.bom))
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.test.core)
