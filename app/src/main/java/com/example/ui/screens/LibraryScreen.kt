@@ -269,15 +269,12 @@ fun LibraryScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.dp, HairlineBorderStrong, RoundedCornerShape(12.dp))
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = stringResource(R.string.library_title),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 30.sp,
-                                lineHeight = 34.sp
-                            ),
-                            color = InkPrimary
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Image(
+                            painter = painterResource(id = R.drawable.testudio_wordmark),
+                            contentDescription = stringResource(R.string.library_title),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(32.dp)
                         )
                         Text(
                             text = stringResource(R.string.library_tagline),
