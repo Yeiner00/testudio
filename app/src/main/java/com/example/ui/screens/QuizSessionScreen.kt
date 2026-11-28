@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -838,9 +839,12 @@ private fun DontKnowButton(
             .semantics { contentDescription = description }
             .testTag("dont_know_button")
     ) {
-        Text(
-            text = "🤷",
-            fontSize = 24.sp
+        // Plain "?" glyph: the 🤷 emoji rendered differently per OEM and clashed with the mono UI.
+        // No tint: inherits the button's content colour, including its disabled state.
+        Icon(
+            imageVector = Icons.Rounded.QuestionMark,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp)
         )
     }
 }
