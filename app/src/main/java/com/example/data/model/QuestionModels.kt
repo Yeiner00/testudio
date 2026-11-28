@@ -64,6 +64,9 @@ sealed interface UserAnswer {
      */
     @Immutable
     data class Matching(val leftToRightIndex: Map<Int, Int>) : UserAnswer
+    /** The user admitted not knowing the answer instead of guessing. Always counts as a miss. */
+    @Immutable
+    data object DontKnow : UserAnswer
 }
 
 @Immutable

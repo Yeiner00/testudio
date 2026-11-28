@@ -203,7 +203,8 @@ class QuizRepository(
             val json = JsonDeckImporter.exportDeckToJson(
                 title = deck.title,
                 description = deck.description,
-                questions = domainQuestions
+                questions = domainQuestions,
+                group = deck.groupName
             )
             ExportedDeckFile(
                 deckId = deckId,
@@ -222,7 +223,8 @@ class QuizRepository(
             title = parsed.title,
             description = parsed.description,
             createdAt = nowMillis,
-            questionLimit = 10
+            questionLimit = 10,
+            groupName = parsed.group
         )
         val deckId = withContext(Dispatchers.IO) {
             questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
@@ -239,6 +241,11 @@ class QuizRepository(
             }
         }
         Result.success(deckId to parsed.questions.size)
+    }
+
+    /** Moves a deck into a group; a blank name removes it from any group. */
+    suspend fun setDeckGroup(deckId: Long, groupName: String) = withContext(Dispatchers.IO) {
+        deckDao.updateGroupName(deckId, groupName.trim().replace(Regex("\\s+"), " "))
     }
 
     suspend fun deleteDeck(deckId: Long) = withContext(Dispatchers.IO) {

@@ -29,9 +29,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -42,6 +45,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Add
@@ -55,6 +60,8 @@ import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,6 +144,7 @@ fun LibraryScreen(
     var showGuideSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
+    var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }
     // Saveable so it survives the Activity being recreated while the file picker is open.
     var pendingExportDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
@@ -149,6 +157,7 @@ fun LibraryScreen(
         showGuideSheet ||
         deckPendingDelete != null ||
         deckPendingLimitPicker != null ||
+        deckPendingGroup != null ||
         uiState.pendingCooldownLaunch != null
 
     BackHandler(enabled = !hasBlockingOverlay) {
@@ -338,6 +347,33 @@ fun LibraryScreen(
                             }
                         }
 
+                        if (uiState.groups.isNotEmpty()) {
+                            GroupFilterRow(
+                                groups = uiState.groups,
+                                hasUngrouped = uiState.hasUngroupedDecks,
+                                selected = uiState.groupFilter,
+                                onSelect = viewModel::selectGroupFilter
+                            )
+                        }
+
+                        // In the "all" view decks are listed under a header per group.
+                        val showGroupHeaders = uiState.groups.isNotEmpty() &&
+                            uiState.groupFilter == GroupFilter.All
+                        val ungroupedLabel = stringResource(R.string.group_ungrouped)
+                        val sections = remember(uiState.decks, showGroupHeaders, ungroupedLabel) {
+                            if (!showGroupHeaders) {
+                                listOf<Pair<String?, List<DeckWithStats>>>(null to uiState.decks)
+                            } else {
+                                val byGroup = uiState.decks.groupBy { it.groupName }
+                                val named = byGroup.keys
+                                    .filter { it.isNotBlank() }
+                                    .sortedWith(String.CASE_INSENSITIVE_ORDER)
+                                    .map { it to byGroup.getValue(it) }
+                                val ungrouped = byGroup[""]?.let { listOf(ungroupedLabel to it) }.orEmpty()
+                                named + ungrouped
+                            }
+                        }
+
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.weight(1f),
@@ -355,8 +391,13 @@ fun LibraryScreen(
                                         EmptyLibraryMinimalCard()
                                     }
                                 }
-                            } else {
-                                items(uiState.decks, key = { it.id }) { deck ->
+                            } else sections.forEachIndexed { sectionIndex, (header, sectionDecks) ->
+                                if (header != null) {
+                                    item(key = "group_header_$sectionIndex", contentType = "group_header") {
+                                        GroupSectionHeader(title = header, count = sectionDecks.size)
+                                    }
+                                }
+                                items(sectionDecks, key = { it.id }, contentType = { "deck" }) { deck ->
                                     val onCardClick = remember(deck.id, noActiveMessage) {
                                         {
                                             viewModel.onDeckCardClicked(
@@ -372,12 +413,14 @@ fun LibraryScreen(
                                     val onDetailsClick = remember(deck.id) { { onOpenDetails(deck.id) } }
                                     val onExportClick = remember(deck.id) { { viewModel.requestExportDeck(deck.id) } }
                                     val onDeleteClick = remember(deck) { { deckPendingDelete = deck } }
+                                    val onGroupClick = remember(deck) { { deckPendingGroup = deck } }
 
                                     DeckCard(
                                         deck = deck,
                                         nowMillis = uiState.nowMillis,
                                         onCardClick = onCardClick,
                                         onSelectCountClick = onSelectCountClick,
+                                        onGroupClick = onGroupClick,
                                         onEditClick = onEditClick,
                                         onFlaggedClick = onFlaggedClick,
                                         onDetailsClick = onDetailsClick,
@@ -544,6 +587,18 @@ fun LibraryScreen(
         )
     }
 
+    deckPendingGroup?.let { target ->
+        MoveToGroupDialog(
+            currentGroup = target.groupName,
+            existingGroups = uiState.groups,
+            onDismiss = { deckPendingGroup = null },
+            onConfirm = { groupName ->
+                viewModel.setDeckGroup(target.id, groupName)
+                deckPendingGroup = null
+            }
+        )
+    }
+
     deckPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { deckPendingDelete = null },
@@ -594,6 +649,7 @@ private fun DeckCard(
     nowMillis: Long,
     onCardClick: () -> Unit,
     onSelectCountClick: () -> Unit,
+    onGroupClick: () -> Unit,
     onEditClick: () -> Unit,
     onFlaggedClick: () -> Unit,
     onDetailsClick: () -> Unit,
@@ -748,6 +804,33 @@ private fun DeckCard(
                             onSelectCountClick()
                         },
                         modifier = Modifier.testTag("menu_question_count_${deck.id}")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = if (deck.groupName.isNotBlank()) {
+                                    stringResource(R.string.menu_group_current, deck.groupName)
+                                } else {
+                                    stringResource(R.string.menu_move_to_group)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Folder,
+                                contentDescription = null,
+                                tint = InkPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onGroupClick()
+                        },
+                        modifier = Modifier.testTag("menu_group_${deck.id}")
                     )
                     DropdownMenuItem(
                         text = {
@@ -1080,4 +1163,258 @@ private fun EmptyLibraryMinimalCard() {
             )
         }
     }
+}
+
+@Composable
+private fun GroupFilterRow(
+    groups: List<String>,
+    hasUngrouped: Boolean,
+    selected: GroupFilter,
+    onSelect: (GroupFilter) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .testTag("group_filter_row"),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "all") {
+            GroupChip(
+                label = stringResource(R.string.group_filter_all),
+                selected = selected == GroupFilter.All,
+                testTag = "group_chip_all",
+                onClick = { onSelect(GroupFilter.All) }
+            )
+        }
+        items(groups, key = { "group_$it" }) { name ->
+            GroupChip(
+                label = name,
+                selected = selected == GroupFilter.Named(name),
+                testTag = "group_chip_$name",
+                onClick = { onSelect(GroupFilter.Named(name)) }
+            )
+        }
+        if (hasUngrouped) {
+            item(key = "ungrouped") {
+                GroupChip(
+                    label = stringResource(R.string.group_ungrouped),
+                    selected = selected == GroupFilter.Ungrouped,
+                    testTag = "group_chip_ungrouped",
+                    onClick = { onSelect(GroupFilter.Ungrouped) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupChip(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = InkPrimary,
+            selectedLabelColor = BackgroundPaper,
+            containerColor = SurfaceWhite,
+            labelColor = InkSecondary
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = HairlineBorder,
+            selectedBorderColor = InkPrimary
+        ),
+        modifier = Modifier
+            .widthIn(max = 200.dp)
+            .testTag(testTag)
+    )
+}
+
+@Composable
+private fun GroupSectionHeader(title: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Folder,
+            contentDescription = null,
+            tint = InkSecondary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = InkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = InkSecondary.copy(alpha = 0.7f)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(HairlineBorder)
+        )
+    }
+}
+
+@Composable
+private fun MoveToGroupDialog(
+    currentGroup: String,
+    existingGroups: List<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var newGroupName by rememberSaveable { mutableStateOf("") }
+    val trimmedNew = newGroupName.trim()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceWhite,
+        title = {
+            Text(
+                text = stringResource(R.string.group_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.group_dialog_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary
+                )
+                val options = listOf("") + existingGroups
+                options.forEach { option ->
+                    val isSelected = option == currentGroup
+                    Surface(
+                        onClick = { onConfirm(option) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) CobaltSoft else SurfaceWhite,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) CobaltBorder else HairlineBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag(if (option.isEmpty()) "group_option_none" else "group_option_$option")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (option.isEmpty()) Icons.Outlined.FolderOff else Icons.Outlined.Folder,
+                                contentDescription = null,
+                                tint = if (isSelected) CobaltAccent else InkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = option.ifEmpty { stringResource(R.string.group_ungrouped) },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (isSelected) CobaltAccent else InkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = CobaltAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.group_new_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                OutlinedTextField(
+                    value = newGroupName,
+                    onValueChange = { newGroupName = it.take(40) },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.group_new_placeholder),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (trimmedNew.isNotEmpty()) onConfirm(trimmedNew) }
+                    ),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceWhite,
+                        unfocusedContainerColor = SurfaceWhite,
+                        focusedBorderColor = CobaltBorder,
+                        unfocusedBorderColor = HairlineBorder,
+                        cursorColor = CobaltAccent,
+                        focusedTextColor = InkPrimary,
+                        unfocusedTextColor = InkPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("new_group_input")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(trimmedNew) },
+                enabled = trimmedNew.isNotEmpty(),
+                modifier = Modifier.testTag("create_group_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_create_group),
+                    color = if (trimmedNew.isNotEmpty()) CobaltAccent else InkSecondary.copy(alpha = 0.5f)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    color = InkSecondary
+                )
+            }
+        }
+    )
 }

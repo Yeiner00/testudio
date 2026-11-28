@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -239,30 +241,7 @@ fun ImportDeckModalSheet(
 
             val visibleError = importError
             AnimatedVisibility(visible = visibleError != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = WrongRedBg,
-                    border = BorderStroke(1.dp, WrongRedBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = WrongRed,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = visibleError.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = WrongRed
-                        )
-                    }
-                }
+                ImportErrorCard(error = visibleError.orEmpty())
             }
 
             Button(
@@ -415,6 +394,82 @@ fun JsonGuideModalSheet(
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (copiedFeedback) CorrectGreen else InkPrimary
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Import error with a copy button, so the exact message can be pasted to an AI (or anyone)
+ * to fix the deck file. The text is also selectable.
+ */
+@Composable
+private fun ImportErrorCard(error: String) {
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000L)
+            copied = false
+        }
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = WrongRedBg,
+        border = BorderStroke(1.dp, WrongRedBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("import_error_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 4.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    tint = WrongRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                SelectionContainer(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = WrongRed
+                    )
+                }
+            }
+            TextButton(
+                onClick = {
+                    val report = "Error al importar un mazo JSON en Testudio:\n\n$error"
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Error de importación", report)))
+                    }
+                    copied = true
+                },
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .testTag("copy_import_error_button")
+            ) {
+                Icon(
+                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    tint = if (copied) CorrectGreen else InkPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(if (copied) R.string.import_error_copied else R.string.action_copy_error),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (copied) CorrectGreen else InkPrimary
                 )
             }
         }

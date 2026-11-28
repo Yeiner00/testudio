@@ -4,6 +4,8 @@ import com.example.data.model.MatchingPair
 import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
+import com.squareup.moshi.JsonDataException
+import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import java.text.Normalizer
@@ -18,7 +20,8 @@ data class ParsedQuestion(
 data class ParsedDeck(
     val title: String,
     val description: String,
-    val questions: List<ParsedQuestion>
+    val questions: List<ParsedQuestion>,
+    val group: String = ""
 )
 
 object JsonDeckImporter {
@@ -34,15 +37,29 @@ object JsonDeckImporter {
     private val prettyMapAdapter = mapAdapter.indent("  ")
 
     fun parseDeck(rawJson: String): Result<ParsedDeck> = runCatching {
-        val trimmed = rawJson.trim()
+        val trimmed = stripMarkdownFence(rawJson.trim())
         require(trimmed.isNotEmpty()) { "El archivo JSON está vacío." }
 
-        val root = mapAdapter.fromJson(trimmed)
-            ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
+        val root = try {
+            mapAdapter.fromJson(trimmed)
+        } catch (e: JsonEncodingException) {
+            throw IllegalArgumentException(describeSyntaxError(e), e)
+        } catch (e: JsonDataException) {
+            throw IllegalArgumentException(
+                "La raíz del JSON debe ser un objeto { \"title\": ..., \"questions\": [...] }. Detalle: ${e.message}",
+                e
+            )
+        } catch (e: java.io.EOFException) {
+            throw IllegalArgumentException(
+                "El JSON termina antes de tiempo: faltan llaves } o corchetes ] de cierre.",
+                e
+            )
+        } ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
 
         val title = firstNonBlankString(root, "title", "titulo", "name")
             ?: throw IllegalArgumentException("Falta el campo obligatorio \"title\" del mazo.")
         val description = firstNonBlankString(root, "description", "descripcion") ?: ""
+        val group = firstNonBlankString(root, "group", "grupo", "category", "categoria") ?: ""
 
         val rawQuestions = (root["questions"] ?: root["preguntas"]) as? List<*>
             ?: throw IllegalArgumentException("Falta el arreglo \"questions\" con las preguntas.")
@@ -56,13 +73,22 @@ object JsonDeckImporter {
             @Suppress("UNCHECKED_CAST")
             val qMap = item as? Map<String, Any?>
                 ?: throw IllegalArgumentException("La pregunta #$number no es un objeto JSON válido.")
-            parseQuestion(qMap, number)
+            try {
+                parseQuestion(qMap, number)
+            } catch (e: IllegalArgumentException) {
+                // Quote the start of the prompt so the faulty question is easy to find in the file.
+                val promptPreview = firstNonBlankString(qMap, "prompt", "question", "pregunta")
+                    ?.let { if (it.length > 70) it.take(70) + "…" else it }
+                if (promptPreview == null) throw e
+                throw IllegalArgumentException("${e.message} (enunciado: \"$promptPreview\")", e)
+            }
         }
 
         ParsedDeck(
             title = title,
             description = description,
-            questions = parsedQuestions
+            questions = parsedQuestions,
+            group = group
         )
     }
 
@@ -92,7 +118,8 @@ object JsonDeckImporter {
     fun exportDeckToJson(
         title: String,
         description: String,
-        questions: List<StudyQuestion>
+        questions: List<StudyQuestion>,
+        group: String = ""
     ): String {
         val exportedQuestions = questions.map { question ->
             linkedMapOf<String, Any>(
@@ -131,6 +158,9 @@ object JsonDeckImporter {
         ).apply {
             if (description.isNotBlank()) {
                 put("description", description)
+            }
+            if (group.isNotBlank()) {
+                put("group", group)
             }
             put("questions", exportedQuestions)
         }
@@ -275,6 +305,45 @@ object JsonDeckImporter {
             payloadJson = serializePayload(payload),
             explanation = explanation
         )
+    }
+
+    /**
+     * Turns Moshi's syntax error ("Unterminated string at path $.questions[3].prompt") into a
+     * Spanish message that says which question is broken and what is likely wrong.
+     */
+    private fun describeSyntaxError(e: JsonEncodingException): String {
+        val raw = e.message.orEmpty()
+        val path = raw.substringAfter(" at path ", missingDelimiterValue = "").trim()
+        val reason = raw.substringBefore(" at path ").trim()
+        val hint = when {
+            reason.startsWith("Unterminated string") -> "hay un texto sin comilla de cierre \""
+            reason.startsWith("Unterminated object") -> "falta una coma , entre campos o una llave } de cierre"
+            reason.startsWith("Unterminated array") -> "falta una coma , entre elementos o un corchete ] de cierre"
+            reason.startsWith("Expected name") -> "se esperaba el nombre de un campo entre comillas (¿coma , sobrante?)"
+            reason.startsWith("Expected value") -> "falta un valor (¿coma , sobrante o valor vacío?)"
+            reason.contains("escape sequence") -> "hay una barra invertida \\ no válida dentro de un texto"
+            reason.contains("malformed JSON") -> "el texto no es JSON válido (¿comillas simples, comentarios o texto suelto?)"
+            else -> reason
+        }
+        val questionNumber = Regex("""^\$\.(?:questions|preguntas)\[(\d+)]""")
+            .find(path)?.groupValues?.get(1)?.toIntOrNull()?.plus(1)
+        val location = when {
+            questionNumber != null -> "en la pregunta #$questionNumber"
+            path.isNotBlank() && path != "$" -> "cerca de $path"
+            else -> "en la raíz del JSON"
+        }
+        return buildString {
+            append("JSON mal formado $location: $hint.")
+            if (path.isNotBlank()) append(" Ruta: $path.")
+            append(" Detalle técnico: $raw")
+        }
+    }
+
+    /** AI chats often wrap the JSON in a ```json … ``` Markdown block; accept it as-is. */
+    internal fun stripMarkdownFence(text: String): String {
+        if (!text.startsWith("```")) return text
+        val withoutOpening = text.substringAfter('\n', missingDelimiterValue = "")
+        return withoutOpening.trimEnd().removeSuffix("```").trim()
     }
 
     private fun firstNonBlankString(map: Map<String, Any?>, vararg keys: String): String? {

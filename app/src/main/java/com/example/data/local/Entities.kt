@@ -13,7 +13,9 @@ data class DeckEntity(
     val title: String,
     val description: String,
     val createdAt: Long,
-    val questionLimit: Int = 10
+    val questionLimit: Int = 10,
+    /** Optional folder-like group shown in the library (e.g. "Redes"). Blank = no group. */
+    val groupName: String = ""
 )
 
 @Entity(
@@ -84,7 +86,8 @@ data class DeckWithStats(
     val totalQuestions: Int,
     val activeQuestions: Int,
     val flaggedQuestions: Int = 0,
-    val lastCompletedAt: Long? = null
+    val lastCompletedAt: Long? = null,
+    val groupName: String = ""
 ) {
     val effectiveQuestionLimit: Int
         get() = if (activeQuestions > 0) minOf(questionLimit, activeQuestions) else minOf(questionLimit, totalQuestions)

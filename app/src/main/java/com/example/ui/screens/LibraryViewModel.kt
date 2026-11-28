@@ -33,11 +33,23 @@ data class JsonFileContent(val name: String, val content: String)
 /** A picked file that could not be read or imported. */
 data class JsonFileError(val name: String, val message: String)
 
+/** Library filter by deck group. */
+@Immutable
+sealed interface GroupFilter {
+    data object All : GroupFilter
+    data object Ungrouped : GroupFilter
+    data class Named(val name: String) : GroupFilter
+}
+
 @Immutable
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val searchQuery: String = "",
     val decks: List<DeckWithStats> = emptyList(),
+    /** Every group name in use, sorted alphabetically. */
+    val groups: List<String> = emptyList(),
+    val hasUngroupedDecks: Boolean = false,
+    val groupFilter: GroupFilter = GroupFilter.All,
     val totalDecksCount: Int = 0,
     val nowMillis: Long = System.currentTimeMillis(),
     val isImporting: Boolean = false,
@@ -65,33 +77,61 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .debounce { query -> if (query.isEmpty()) 0L else 150L }
 
-    // Waits for the sample decks to be seeded, then observes every deck. Search filters in
-    // memory, so typing does not re-run the query.
+    private val groupFilter = MutableStateFlow<GroupFilter>(GroupFilter.All)
+
+    private data class FilteredDecks(
+        val decks: List<DeckWithStats>,
+        val groups: List<String>,
+        val hasUngrouped: Boolean,
+        val groupFilter: GroupFilter
+    )
+
+    // Waits for the sample decks to be seeded, then observes every deck. Search and group
+    // filters run in memory, so typing does not re-run the query.
     private val filteredDecks = combine(
         repository.isSeeded
             .filter { it }
             .distinctUntilChanged()
             .flatMapLatest { repository.observeDecksWithStats() },
-        debouncedQuery
-    ) { decks, query ->
-        val tokens = DeckSearchEngine.tokenize(query)
-        if (tokens.isEmpty()) {
-            decks
-        } else {
-            decks.filter { DeckSearchEngine.matchesTitle(it.title, tokens) }
+        debouncedQuery,
+        groupFilter
+    ) { decks, query, requestedFilter ->
+        val groups = decks.map { it.groupName }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        val hasUngrouped = decks.any { it.groupName.isBlank() }
+        // A filter whose group no longer exists (its last deck was moved or deleted) falls back to all.
+        val filter = when (requestedFilter) {
+            GroupFilter.All -> GroupFilter.All
+            GroupFilter.Ungrouped -> if (hasUngrouped && groups.isNotEmpty()) requestedFilter else GroupFilter.All
+            is GroupFilter.Named -> if (requestedFilter.name in groups) requestedFilter else GroupFilter.All
         }
+        val tokens = DeckSearchEngine.tokenize(query)
+        val visible = decks.filter { deck ->
+            val matchesGroup = when (filter) {
+                GroupFilter.All -> true
+                GroupFilter.Ungrouped -> deck.groupName.isBlank()
+                is GroupFilter.Named -> deck.groupName == filter.name
+            }
+            matchesGroup && (tokens.isEmpty() || DeckSearchEngine.matchesTitle(deck.title, tokens))
+        }
+        FilteredDecks(visible, groups, hasUngrouped, filter)
     }
 
     private val decksState = combine(
         filteredDecks,
         searchQuery,
         refreshTick
-    ) { decks, query, now ->
+    ) { filtered, query, now ->
         LibraryUiState(
             isLoading = false,
             searchQuery = query,
-            decks = decks,
-            totalDecksCount = decks.size,
+            decks = filtered.decks,
+            groups = filtered.groups,
+            hasUngroupedDecks = filtered.hasUngrouped,
+            groupFilter = filtered.groupFilter,
+            totalDecksCount = filtered.decks.size,
             nowMillis = now
         )
     }
@@ -141,6 +181,17 @@ class LibraryViewModel(
 
     fun clearSearchQuery() {
         onSearchQueryChange("")
+    }
+
+    fun selectGroupFilter(filter: GroupFilter) {
+        groupFilter.value = filter
+    }
+
+    /** Moves a deck into [groupName]; blank removes it from its group. */
+    fun setDeckGroup(deckId: Long, groupName: String) {
+        viewModelScope.launch {
+            repository.setDeckGroup(deckId, groupName)
+        }
     }
 
     fun clearImportError() {

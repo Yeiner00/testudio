@@ -20,11 +20,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -98,8 +96,6 @@ import com.example.ui.components.SingleChoiceInput
 import com.example.ui.components.TrueFalseInput
 import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CorrectGreen
-import com.example.ui.theme.CorrectGreenBg
-import com.example.ui.theme.CorrectGreenBorder
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
@@ -112,8 +108,6 @@ import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberBg
 import com.example.ui.theme.WarningAmberBorder
 import com.example.ui.theme.WrongRed
-import com.example.ui.theme.WrongRedBg
-import com.example.ui.theme.WrongRedBorder
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -329,9 +323,18 @@ fun QuizSessionScreen(
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
+
+                            DontKnowButton(
+                                enabled = !uiState.isSubmitting,
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    viewModel.markDontKnow()
+                                }
+                            )
                         }
                     } else {
                         val isLast = uiState.currentIndex >= uiState.totalCount - 1
+                        val canRevealReviewed = uiState.isReviewingAnswered && evaluation == null
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
@@ -339,6 +342,27 @@ fun QuizSessionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (canRevealReviewed) {
+                                OutlinedButton(
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        viewModel.revealReviewedAnswer()
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    border = BorderStroke(1.dp, HairlineBorderStrong),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                        .testTag("reveal_reviewed_answer_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.action_reveal_reviewed_answer),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = InkPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                             Button(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -599,7 +623,11 @@ fun QuizSessionScreen(
                             enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing))
                         ) {
                             slotEvaluation?.let { eval ->
-                                EvaluationFeedbackBox(evaluation = eval)
+                                EvaluationFeedbackBox(
+                                    evaluation = eval,
+                                    isDontKnow = slotAnswer is UserAnswer.DontKnow,
+                                    showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
+                                )
                             }
                         }
 
@@ -705,138 +733,114 @@ private fun SegmentedQuizProgressBar(
     }
 }
 
+/**
+ * Neutral learning card shown once an answer is revealed. The options above already show what
+ * was right or wrong, so this card focuses on the explanation; the verdict is only a small tag.
+ */
 @Composable
-private fun EvaluationFeedbackBox(evaluation: EvaluationResult) {
-    if (evaluation.isCorrect) {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = CorrectGreenBg,
-            border = BorderStroke(1.dp, CorrectGreenBorder),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("feedback_correct_box")
+private fun EvaluationFeedbackBox(
+    evaluation: EvaluationResult,
+    isDontKnow: Boolean,
+    showCorrectAnswer: Boolean
+) {
+    val (statusText, statusColor) = when {
+        isDontKnow -> stringResource(R.string.feedback_status_dont_know) to WarningAmber
+        evaluation.isCorrect -> stringResource(R.string.feedback_status_correct) to CorrectGreen
+        else -> stringResource(R.string.feedback_status_wrong) to WrongRed
+    }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = SurfaceWhite,
+        border = BorderStroke(1.dp, HairlineBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(if (evaluation.isCorrect) "feedback_correct_box" else "feedback_wrong_explanation_box")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(CorrectGreen)
+                Icon(
+                    imageVector = Icons.Rounded.Lightbulb,
+                    contentDescription = null,
+                    tint = InkSecondary,
+                    modifier = Modifier.size(16.dp)
                 )
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = CorrectGreen,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.feedback_correct_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = CorrectGreen
-                        )
-                    }
-                    if (evaluation.explanation.isNotBlank()) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = SurfaceWhite,
-                            border = BorderStroke(1.dp, HairlineBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lightbulb,
-                                    contentDescription = null,
-                                    tint = InkPrimary,
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(18.dp)
-                                )
-                                Text(
-                                    text = evaluation.explanation,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = InkSecondary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = WrongRedBg,
-            border = BorderStroke(1.dp, WrongRedBorder),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("feedback_wrong_explanation_box")
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(WrongRed)
+                Text(
+                    text = stringResource(R.string.feedback_explanation_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkSecondary,
+                    modifier = Modifier.weight(1f)
                 )
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.feedback_wrong_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = WrongRed
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(statusColor)
                     )
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = SurfaceWhite,
-                        border = BorderStroke(1.dp, HairlineBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lightbulb,
-                                contentDescription = null,
-                                tint = InkPrimary,
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(18.dp)
-                            )
-                            Text(
-                                text = evaluation.explanation,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = InkSecondary,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = statusColor
+                    )
                 }
             }
+
+            if (showCorrectAnswer && !evaluation.isCorrect && evaluation.correctSummary.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.feedback_correct_answer_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkSecondary
+                    )
+                    Text(
+                        text = evaluation.correctSummary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkPrimary
+                    )
+                }
+            }
+
+            if (evaluation.explanation.isNotBlank()) {
+                Text(
+                    text = evaluation.explanation,
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                    color = InkPrimary
+                )
+            }
         }
+    }
+}
+
+/** Third quiz action: admit not knowing instead of guessing. */
+@Composable
+private fun DontKnowButton(
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val description = stringResource(R.string.action_dont_know_description)
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, HairlineBorderStrong),
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier
+            .size(52.dp)
+            .semantics { contentDescription = description }
+            .testTag("dont_know_button")
+    ) {
+        Text(
+            text = "🤷",
+            fontSize = 24.sp
+        )
     }
 }

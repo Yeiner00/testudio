@@ -189,6 +189,39 @@ class QuizSessionViewModel(
         evaluateAndHandle(advanceImmediately = true)
     }
 
+    /**
+     * The user does not know the answer: it counts as a miss (so the question comes back soon)
+     * and the correct answer plus its explanation are shown right away, so they can learn it.
+     */
+    fun markDontKnow() {
+        val state = _uiState.value
+        if (state.currentQuestion == null || state.isReviewingAnswered ||
+            state.currentEvaluation != null || state.isSubmitting
+        ) return
+        _uiState.update { it.copy(currentAnswer = UserAnswer.DontKnow) }
+        evaluateAndHandle(advanceImmediately = false)
+    }
+
+    /**
+     * Shows the answer of a question that was submitted with "Continuar" (without feedback),
+     * when the user navigates back to it. The result itself does not change.
+     */
+    fun revealReviewedAnswer() {
+        val state = _uiState.value
+        val question = state.currentQuestion ?: return
+        if (!state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return
+        val record = state.records.lastOrNull { it.question.id == question.id } ?: return
+        _uiState.update { current ->
+            current.copy(
+                currentEvaluation = record.evaluation,
+                records = current.records.map { if (it === record) it.copy(revealed = true) else it },
+                missedRecords = current.missedRecords.map {
+                    if (it.question.id == question.id) it.copy(revealed = true) else it
+                }
+            )
+        }
+    }
+
     private fun evaluateAndHandle(advanceImmediately: Boolean) {
         if (!canSubmitCurrent()) return
         val state = _uiState.value
@@ -358,6 +391,7 @@ class QuizSessionViewModel(
         val state = _uiState.value
         val question = state.currentQuestion ?: return false
         if (state.isReviewingAnswered || state.currentEvaluation != null || state.isSubmitting) return false
+        if (state.currentAnswer is UserAnswer.DontKnow) return true
         return when (question.type) {
             QuestionType.MULTIPLE_CHOICE -> {
                 val chosen = (state.currentAnswer as? UserAnswer.MultipleChoice)?.selectedIndices

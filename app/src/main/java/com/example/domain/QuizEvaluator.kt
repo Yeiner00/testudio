@@ -21,7 +21,7 @@ object QuizEvaluator {
     fun evaluate(question: StudyQuestion, answer: UserAnswer): EvaluationResult {
         val explanation = question.explanation
         val summary = correctSummary(question)
-        val isCorrect = when (val payload = question.payload) {
+        val isCorrect = if (answer is UserAnswer.DontKnow) false else when (val payload = question.payload) {
             is QuestionPayload.SingleChoice -> {
                 val chosen = (answer as? UserAnswer.SingleChoice)?.selectedIndex ?: -1
                 chosen == payload.correctIndex

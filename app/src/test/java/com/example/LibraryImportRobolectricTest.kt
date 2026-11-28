@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.NoctisDatabase
 import com.example.data.repository.QuizRepository
 import com.example.domain.JsonDeckImporter
+import com.example.ui.screens.GroupFilter
 import com.example.ui.screens.JsonFileContent
 import com.example.ui.screens.JsonFileError
 import com.example.ui.screens.LibraryViewModel
@@ -103,6 +104,45 @@ class LibraryImportRobolectricTest {
         assertEquals(setOf("Mazo A", "Mazo B", "Mazo C"), deckTitles().toSet())
         assertEquals("3 mazos importados (12 preguntas)", viewModel.uiState.value.snackbarMessage)
         assertNull(viewModel.uiState.value.importError)
+    }
+
+    @Test
+    fun decksCanBeGroupedAndFilteredByGroup() {
+        viewModel.importJsonFiles(
+            files = listOf(
+                JsonFileContent("a.json", deckJson("Mazo A")),
+                JsonFileContent("b.json", deckJson("Mazo B")),
+                JsonFileContent("c.json", deckJson("Mazo C"))
+            )
+        )
+        waitUntil { viewModel.uiState.value.decks.size == 3 }
+        val byTitle = viewModel.uiState.value.decks.associateBy { it.title }
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+
+        viewModel.setDeckGroup(byTitle.getValue("Mazo A").id, "  Redes ")
+        viewModel.setDeckGroup(byTitle.getValue("Mazo B").id, "Redes")
+        waitUntil { viewModel.uiState.value.groups == listOf("Redes") }
+        assertTrue(viewModel.uiState.value.hasUngroupedDecks)
+
+        viewModel.selectGroupFilter(GroupFilter.Named("Redes"))
+        waitUntil { viewModel.uiState.value.decks.size == 2 }
+        assertEquals(setOf("Mazo A", "Mazo B"), viewModel.uiState.value.decks.map { it.title }.toSet())
+
+        viewModel.selectGroupFilter(GroupFilter.Ungrouped)
+        waitUntil { viewModel.uiState.value.decks.map { it.title } == listOf("Mazo C") }
+
+        // Moving the last decks out of "Redes" removes the group and falls back to all decks.
+        viewModel.selectGroupFilter(GroupFilter.Named("Redes"))
+        viewModel.setDeckGroup(byTitle.getValue("Mazo A").id, "")
+        viewModel.setDeckGroup(byTitle.getValue("Mazo B").id, "")
+        waitUntil { viewModel.uiState.value.groups.isEmpty() && viewModel.uiState.value.decks.size == 3 }
+        assertEquals(GroupFilter.All, viewModel.uiState.value.groupFilter)
+
+        // Export keeps the group so it survives a re-import.
+        viewModel.setDeckGroup(byTitle.getValue("Mazo C").id, "Seguridad")
+        waitUntil { viewModel.uiState.value.groups == listOf("Seguridad") }
+        val exported = runBlocking { repository.exportDeckToJson(byTitle.getValue("Mazo C").id).getOrThrow() }
+        assertEquals("Seguridad", JsonDeckImporter.parseDeck(exported.jsonContent).getOrThrow().group)
     }
 
     @Test

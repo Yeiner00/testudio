@@ -284,4 +284,44 @@ class NoctisCoreUnitTest {
             )
         )
     }
+
+    @Test
+    fun dontKnowAlwaysCountsAsMiss() {
+        val deck = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        val parsed = deck.questions[0]
+        val question = StudyQuestion(
+            id = 1L, deckId = 1L, type = parsed.type, prompt = parsed.prompt,
+            payload = JsonDeckImporter.deserializePayload(parsed.type, parsed.payloadJson),
+            explanation = parsed.explanation, nextReviewAt = 0L, intervalMinutes = 0L,
+            easeFactor = 2.5f, repetitions = 0, lapses = 0, lastReviewedAt = null, lastResultCorrect = null
+        )
+        val result = QuizEvaluator.evaluate(question, UserAnswer.DontKnow)
+        assertFalse(result.isCorrect)
+        assertEquals(parsed.explanation, result.explanation)
+        assertTrue(result.correctSummary.isNotBlank())
+    }
+
+    @Test
+    fun importAcceptsMarkdownFenceAndReadsGroup() {
+        val withGroup = JsonDeckImporter.SAMPLE_TEMPLATE_JSON.replaceFirst("{", "{\n  \"group\": \"Redes\",")
+        val fenced = "```json\n$withGroup\n```"
+        val parsed = JsonDeckImporter.parseDeck(fenced).getOrThrow()
+        assertEquals("Biología Celular", parsed.title)
+        assertEquals("Redes", parsed.group)
+    }
+
+    @Test
+    fun syntaxErrorsPointToTheBrokenQuestion() {
+        val broken = """{"title": "X", "questions": [{"type": "true_false", "prompt": "ok", "correctAnswer": true}, {"type": "true_false" "prompt": "sin coma"}]}"""
+        val message = JsonDeckImporter.parseDeck(broken).exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.startsWith("JSON mal formado en la pregunta #2"))
+    }
+
+    @Test
+    fun questionErrorsQuoteThePrompt() {
+        val missingAnswer = """{"title": "X", "questions": [{"type": "single_choice", "prompt": "¿Capital de Francia?", "options": ["París", "Roma"]}]}"""
+        val message = JsonDeckImporter.parseDeck(missingAnswer).exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains("Pregunta #1"))
+        assertTrue(message, message.contains("¿Capital de Francia?"))
+    }
 }

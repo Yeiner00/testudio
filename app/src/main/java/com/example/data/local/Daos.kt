@@ -16,6 +16,7 @@ interface DeckDao {
             d.description,
             d.createdAt,
             d.questionLimit,
+            d.groupName,
             COUNT(q.id) AS totalQuestions,
             SUM(CASE WHEN q.isIncluded = 1 THEN 1 ELSE 0 END) AS activeQuestions,
             SUM(CASE WHEN q.isFlagged = 1 THEN 1 ELSE 0 END) AS flaggedQuestions,
@@ -39,6 +40,9 @@ interface DeckDao {
 
     @Query("UPDATE decks SET questionLimit = :limit WHERE id = :deckId")
     suspend fun updateQuestionLimit(deckId: Long, limit: Int)
+
+    @Query("UPDATE decks SET groupName = :groupName WHERE id = :deckId")
+    suspend fun updateGroupName(deckId: Long, groupName: String)
 
     @Query("DELETE FROM decks WHERE id = :deckId")
     suspend fun deleteDeckById(deckId: Long)

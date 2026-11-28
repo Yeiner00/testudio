@@ -161,6 +161,52 @@ class QuizSessionViewModelRobolectricTest {
     }
 
     @Test
+    fun blindAnswerCanBeRevealedLaterAndDontKnowCountsAsMiss() {
+        val viewModel = QuizSessionViewModel(
+            deckId = deckId,
+            initialQuestionIds = questionIds,
+            repository = repository
+        )
+        waitUntil { !viewModel.uiState.value.isLoading }
+
+        // Q1 answered with "Continuar": no feedback yet.
+        viewModel.selectSingleChoice(1)
+        viewModel.continueWithoutFeedback()
+        waitUntil { viewModel.uiState.value.currentIndex == 1 }
+
+        // Back on Q1 the answer can still be revealed, without changing the result.
+        viewModel.previousQuestion()
+        assertNull(viewModel.uiState.value.currentEvaluation)
+        viewModel.revealReviewedAnswer()
+        val revealed = viewModel.uiState.value
+        assertNotNull(revealed.currentEvaluation)
+        assertEquals(UserAnswer.SingleChoice(1), revealed.currentAnswer)
+        assertEquals(1, revealed.records.size)
+        assertTrue(revealed.records.first().revealed)
+
+        // Forward to Q2 and back again: Q1 keeps showing its answer.
+        viewModel.forwardQuestion()
+        viewModel.previousQuestion()
+        assertNotNull(viewModel.uiState.value.currentEvaluation)
+
+        // Q2: "No sé" reveals the answer immediately and counts as wrong.
+        viewModel.forwardQuestion()
+        val wrongBefore = viewModel.uiState.value.wrongCount
+        viewModel.markDontKnow()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        val afterDontKnow = viewModel.uiState.value
+        assertEquals(UserAnswer.DontKnow, afterDontKnow.currentAnswer)
+        assertFalse(afterDontKnow.currentEvaluation!!.isCorrect)
+        assertTrue(afterDontKnow.isReviewingAnswered)
+        assertEquals(2, afterDontKnow.records.size)
+        assertEquals(wrongBefore + 1, afterDontKnow.wrongCount)
+        assertTrue(afterDontKnow.missedRecords.any { it.userAnswer == UserAnswer.DontKnow })
+
+        val stored = runBlocking { database.questionDao().getQuestionById(questionIds[1])!! }
+        assertEquals(false, stored.lastResultCorrect)
+    }
+
+    @Test
     fun flaggingQuestionInQuizPersistsPerDeckAndIsolatesOtherDecks() {
         val secondDeckId = runBlocking {
             val parsed = JsonDeckImporter.parseDeck(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON).getOrThrow()
