@@ -49,6 +49,8 @@ data class LibraryUiState(
     /** Every group name in use, sorted alphabetically. */
     val groups: List<String> = emptyList(),
     val hasUngroupedDecks: Boolean = false,
+    /** Every deck, ignoring search and group filters (used by the group editor). */
+    val allDecks: List<DeckWithStats> = emptyList(),
     val groupFilter: GroupFilter = GroupFilter.All,
     val totalDecksCount: Int = 0,
     val nowMillis: Long = System.currentTimeMillis(),
@@ -83,7 +85,8 @@ class LibraryViewModel(
         val decks: List<DeckWithStats>,
         val groups: List<String>,
         val hasUngrouped: Boolean,
-        val groupFilter: GroupFilter
+        val groupFilter: GroupFilter,
+        val allDecks: List<DeckWithStats>
     )
 
     // Waits for the sample decks to be seeded, then observes every deck. Search and group
@@ -116,7 +119,7 @@ class LibraryViewModel(
             }
             matchesGroup && (tokens.isEmpty() || DeckSearchEngine.matchesTitle(deck.title, tokens))
         }
-        FilteredDecks(visible, groups, hasUngrouped, filter)
+        FilteredDecks(visible, groups, hasUngrouped, filter, decks)
     }
 
     private val decksState = combine(
@@ -130,6 +133,7 @@ class LibraryViewModel(
             decks = filtered.decks,
             groups = filtered.groups,
             hasUngroupedDecks = filtered.hasUngrouped,
+            allDecks = filtered.allDecks,
             groupFilter = filtered.groupFilter,
             totalDecksCount = filtered.decks.size,
             nowMillis = now
@@ -191,6 +195,17 @@ class LibraryViewModel(
     fun setDeckGroup(deckId: Long, groupName: String) {
         viewModelScope.launch {
             repository.setDeckGroup(deckId, groupName)
+        }
+    }
+
+    /** Renames a group; a blank [newName] deletes it (its decks become ungrouped). */
+    fun renameGroup(oldName: String, newName: String) {
+        val current = groupFilter.value
+        if (current is GroupFilter.Named && current.name == oldName && newName.isNotBlank()) {
+            groupFilter.value = GroupFilter.Named(newName.trim().replace(Regex("\\s+"), " "))
+        }
+        viewModelScope.launch {
+            repository.renameGroup(oldName, newName)
         }
     }
 

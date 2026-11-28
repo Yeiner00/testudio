@@ -245,8 +245,19 @@ class QuizRepository(
 
     /** Moves a deck into a group; a blank name removes it from any group. */
     suspend fun setDeckGroup(deckId: Long, groupName: String) = withContext(Dispatchers.IO) {
-        deckDao.updateGroupName(deckId, groupName.trim().replace(Regex("\\s+"), " "))
+        deckDao.updateGroupName(deckId, normalizeGroupName(groupName))
     }
+
+    /**
+     * Renames a group (if the new name already exists the two groups merge). A blank name
+     * deletes the group: its decks stay, without a group.
+     */
+    suspend fun renameGroup(oldName: String, newName: String) = withContext(Dispatchers.IO) {
+        if (oldName.isBlank()) return@withContext
+        deckDao.renameGroup(oldName, normalizeGroupName(newName))
+    }
+
+    private fun normalizeGroupName(name: String): String = name.trim().replace(Regex("\\s+"), " ")
 
     suspend fun deleteDeck(deckId: Long) = withContext(Dispatchers.IO) {
         deckDao.deleteDeckById(deckId)

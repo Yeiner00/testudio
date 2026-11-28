@@ -146,6 +146,33 @@ class LibraryImportRobolectricTest {
     }
 
     @Test
+    fun groupsCanBeRenamedAndDeletedWithoutLosingDecks() {
+        viewModel.importJsonFiles(
+            files = listOf(
+                JsonFileContent("a.json", deckJson("Mazo A")),
+                JsonFileContent("b.json", deckJson("Mazo B"))
+            )
+        )
+        waitUntil { viewModel.uiState.value.decks.size == 2 }
+        val ids = viewModel.uiState.value.decks.map { it.id }
+        ids.forEach { viewModel.setDeckGroup(it, "Redez") }
+        waitUntil { viewModel.uiState.value.groups == listOf("Redez") }
+
+        // Renaming while filtering by the group keeps the filter on the renamed group.
+        viewModel.selectGroupFilter(GroupFilter.Named("Redez"))
+        viewModel.renameGroup("Redez", " Redes ")
+        waitUntil { viewModel.uiState.value.groups == listOf("Redes") }
+        assertEquals(GroupFilter.Named("Redes"), viewModel.uiState.value.groupFilter)
+        assertEquals(2, viewModel.uiState.value.decks.size)
+
+        // Deleting the group keeps every deck, now without a group.
+        viewModel.renameGroup("Redes", "")
+        waitUntil { viewModel.uiState.value.groups.isEmpty() }
+        assertEquals(2, viewModel.uiState.value.allDecks.size)
+        assertTrue(viewModel.uiState.value.allDecks.all { it.groupName.isEmpty() })
+    }
+
+    @Test
     fun invalidFileDoesNotBlockTheOthersAndIsReported() {
         var closed = false
 

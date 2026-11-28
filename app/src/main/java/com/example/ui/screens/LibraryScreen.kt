@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,6 +146,7 @@ fun LibraryScreen(
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }
+    var groupPendingEdit by rememberSaveable { mutableStateOf<String?>(null) }
     // Saveable so it survives the Activity being recreated while the file picker is open.
     var pendingExportDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
@@ -158,6 +160,7 @@ fun LibraryScreen(
         deckPendingDelete != null ||
         deckPendingLimitPicker != null ||
         deckPendingGroup != null ||
+        groupPendingEdit != null ||
         uiState.pendingCooldownLaunch != null
 
     BackHandler(enabled = !hasBlockingOverlay) {
@@ -356,21 +359,26 @@ fun LibraryScreen(
                             )
                         }
 
-                        // In the "all" view decks are listed under a header per group.
-                        val showGroupHeaders = uiState.groups.isNotEmpty() &&
-                            uiState.groupFilter == GroupFilter.All
+                        // In the "all" view decks are listed under a header per group; filtering by
+                        // one group shows just its header. Tapping a group header edits the group.
                         val ungroupedLabel = stringResource(R.string.group_ungrouped)
-                        val sections = remember(uiState.decks, showGroupHeaders, ungroupedLabel) {
-                            if (!showGroupHeaders) {
-                                listOf<Pair<String?, List<DeckWithStats>>>(null to uiState.decks)
-                            } else {
-                                val byGroup = uiState.decks.groupBy { it.groupName }
-                                val named = byGroup.keys
-                                    .filter { it.isNotBlank() }
-                                    .sortedWith(String.CASE_INSENSITIVE_ORDER)
-                                    .map { it to byGroup.getValue(it) }
-                                val ungrouped = byGroup[""]?.let { listOf(ungroupedLabel to it) }.orEmpty()
-                                named + ungrouped
+                        val sections = remember(uiState.decks, uiState.groups, uiState.groupFilter, ungroupedLabel) {
+                            when (val filter = uiState.groupFilter) {
+                                is GroupFilter.Named -> listOf(DeckSection(filter.name, filter.name, uiState.decks))
+                                GroupFilter.Ungrouped -> listOf(DeckSection(null, null, uiState.decks))
+                                GroupFilter.All -> if (uiState.groups.isEmpty()) {
+                                    listOf(DeckSection(null, null, uiState.decks))
+                                } else {
+                                    val byGroup = uiState.decks.groupBy { it.groupName }
+                                    val named = byGroup.keys
+                                        .filter { it.isNotBlank() }
+                                        .sortedWith(String.CASE_INSENSITIVE_ORDER)
+                                        .map { DeckSection(it, it, byGroup.getValue(it)) }
+                                    val ungrouped = byGroup[""]
+                                        ?.let { listOf(DeckSection(ungroupedLabel, null, it)) }
+                                        .orEmpty()
+                                    named + ungrouped
+                                }
                             }
                         }
 
@@ -391,10 +399,14 @@ fun LibraryScreen(
                                         EmptyLibraryMinimalCard()
                                     }
                                 }
-                            } else sections.forEachIndexed { sectionIndex, (header, sectionDecks) ->
+                            } else sections.forEachIndexed { sectionIndex, (header, editableGroup, sectionDecks) ->
                                 if (header != null) {
                                     item(key = "group_header_$sectionIndex", contentType = "group_header") {
-                                        GroupSectionHeader(title = header, count = sectionDecks.size)
+                                        GroupSectionHeader(
+                                            title = header,
+                                            count = sectionDecks.size,
+                                            onEdit = editableGroup?.let { name -> { groupPendingEdit = name } }
+                                        )
                                     }
                                 }
                                 items(sectionDecks, key = { it.id }, contentType = { "deck" }) { deck ->
@@ -583,6 +595,28 @@ fun LibraryScreen(
                         color = InkSecondary
                     )
                 }
+            }
+        )
+    }
+
+    groupPendingEdit?.let { groupName ->
+        val groupDecks = uiState.allDecks.filter { it.groupName == groupName }
+        // The group is gone once its last deck is removed (or it was renamed elsewhere).
+        LaunchedEffect(groupName, groupDecks.isEmpty(), uiState.isLoading) {
+            if (!uiState.isLoading && groupDecks.isEmpty()) groupPendingEdit = null
+        }
+        EditGroupDialog(
+            groupName = groupName,
+            decks = groupDecks,
+            onDismiss = { groupPendingEdit = null },
+            onRemoveDeck = { deckId -> viewModel.setDeckGroup(deckId, "") },
+            onRename = { newName ->
+                if (newName != groupName) viewModel.renameGroup(groupName, newName)
+                groupPendingEdit = null
+            },
+            onDeleteGroup = {
+                viewModel.renameGroup(groupName, "")
+                groupPendingEdit = null
             }
         )
     }
@@ -1245,12 +1279,32 @@ private fun GroupChip(
     )
 }
 
+/** A block of decks in the library list, optionally under a header. */
+private data class DeckSection(
+    val title: String?,
+    /** Group edited when the header is tapped; null for "Sin grupo" or no header. */
+    val editableGroup: String?,
+    val decks: List<DeckWithStats>
+)
+
 @Composable
-private fun GroupSectionHeader(title: String, count: Int) {
+private fun GroupSectionHeader(title: String, count: Int, onEdit: (() -> Unit)?) {
+    val editLabel = stringResource(R.string.group_edit_title)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp),
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (onEdit != null) {
+                    Modifier
+                        .clickable(onClickLabel = editLabel, onClick = onEdit)
+                        .testTag("group_header_$title")
+                } else {
+                    Modifier
+                }
+            )
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1273,6 +1327,14 @@ private fun GroupSectionHeader(title: String, count: Int) {
             style = MaterialTheme.typography.labelMedium,
             color = InkSecondary.copy(alpha = 0.7f)
         )
+        if (onEdit != null) {
+            Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = null,
+                tint = InkSecondary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -1280,6 +1342,172 @@ private fun GroupSectionHeader(title: String, count: Int) {
                 .background(HairlineBorder)
         )
     }
+}
+
+/** Rename a group, take decks out of it, or delete it (its decks are kept, without a group). */
+@Composable
+private fun EditGroupDialog(
+    groupName: String,
+    decks: List<DeckWithStats>,
+    onDismiss: () -> Unit,
+    onRemoveDeck: (Long) -> Unit,
+    onRename: (String) -> Unit,
+    onDeleteGroup: () -> Unit
+) {
+    var name by rememberSaveable(groupName) { mutableStateOf(groupName) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val trimmed = name.trim()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceWhite,
+        title = {
+            Text(
+                text = stringResource(R.string.group_edit_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.group_edit_name_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(40) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (trimmed.isNotEmpty()) onRename(trimmed) }
+                    ),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceWhite,
+                        unfocusedContainerColor = SurfaceWhite,
+                        focusedBorderColor = CobaltBorder,
+                        unfocusedBorderColor = HairlineBorder,
+                        cursorColor = CobaltAccent,
+                        focusedTextColor = InkPrimary,
+                        unfocusedTextColor = InkPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_group_name_input")
+                )
+
+                Text(
+                    text = stringResource(R.string.group_edit_decks_label, decks.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                decks.forEach { deck ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = SurfaceMuted,
+                        border = BorderStroke(1.dp, HairlineBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 14.dp, end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = deck.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onRemoveDeck(deck.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("remove_from_group_${deck.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.group_remove_deck, deck.title),
+                                    tint = InkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!confirmDelete) {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.testTag("delete_group_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOff,
+                            contentDescription = null,
+                            tint = WrongRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.group_delete),
+                            color = WrongRed,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = SurfaceMuted,
+                        border = BorderStroke(1.dp, HairlineBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.group_delete_confirm, groupName),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(end = 10.dp)
+                            )
+                            Row(modifier = Modifier.align(Alignment.End)) {
+                                TextButton(onClick = { confirmDelete = false }) {
+                                    Text(text = stringResource(R.string.action_cancel), color = InkSecondary)
+                                }
+                                TextButton(
+                                    onClick = onDeleteGroup,
+                                    modifier = Modifier.testTag("confirm_delete_group_button")
+                                ) {
+                                    Text(text = stringResource(R.string.group_delete), color = WrongRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onRename(trimmed) },
+                enabled = trimmed.isNotEmpty(),
+                modifier = Modifier.testTag("save_group_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_save),
+                    color = if (trimmed.isNotEmpty()) CobaltAccent else InkSecondary.copy(alpha = 0.5f)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close), color = InkSecondary)
+            }
+        }
+    )
 }
 
 @Composable

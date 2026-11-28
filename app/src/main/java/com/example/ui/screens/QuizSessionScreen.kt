@@ -279,6 +279,14 @@ fun QuizSessionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            DontKnowButton(
+                                enabled = !uiState.isSubmitting,
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    viewModel.markDontKnow()
+                                }
+                            )
+
                             OutlinedButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -323,14 +331,6 @@ fun QuizSessionScreen(
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
-
-                            DontKnowButton(
-                                enabled = !uiState.isSubmitting,
-                                onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                                    viewModel.markDontKnow()
-                                }
-                            )
                         }
                     } else {
                         val isLast = uiState.currentIndex >= uiState.totalCount - 1

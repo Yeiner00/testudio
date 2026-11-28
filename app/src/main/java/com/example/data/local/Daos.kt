@@ -44,6 +44,10 @@ interface DeckDao {
     @Query("UPDATE decks SET groupName = :groupName WHERE id = :deckId")
     suspend fun updateGroupName(deckId: Long, groupName: String)
 
+    /** Renames a group for every deck in it; a blank [newName] ungroups them. */
+    @Query("UPDATE decks SET groupName = :newName WHERE groupName = :oldName")
+    suspend fun renameGroup(oldName: String, newName: String)
+
     @Query("DELETE FROM decks WHERE id = :deckId")
     suspend fun deleteDeckById(deckId: Long)
 }

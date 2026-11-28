@@ -202,8 +202,10 @@ class QuizSessionViewModelRobolectricTest {
         assertEquals(wrongBefore + 1, afterDontKnow.wrongCount)
         assertTrue(afterDontKnow.missedRecords.any { it.userAnswer == UserAnswer.DontKnow })
 
-        val stored = runBlocking { database.questionDao().getQuestionById(questionIds[1])!! }
-        assertEquals(false, stored.lastResultCorrect)
+        // The review is written to the database right after the state update.
+        waitUntil {
+            runBlocking { database.questionDao().getQuestionById(questionIds[1])!! }.lastResultCorrect == false
+        }
     }
 
     @Test
