@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -257,17 +256,15 @@ fun LibraryScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
                 ) {
+                    // Height matches the wordmark + tagline block so both sit on the same top/bottom lines.
                     Image(
                         painter = painterResource(id = R.drawable.ic_testudio_mark),
                         contentDescription = stringResource(R.string.app_name),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, HairlineBorderStrong, RoundedCornerShape(12.dp))
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.height(52.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Image(
