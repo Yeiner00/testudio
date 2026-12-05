@@ -5,9 +5,9 @@ import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.NoctisDatabase
+import com.example.data.repository.GroupLayoutStore
 import com.example.data.repository.QuizRepository
 import com.example.domain.JsonDeckImporter
-import com.example.ui.screens.GroupFilter
 import com.example.ui.screens.JsonFileContent
 import com.example.ui.screens.JsonFileError
 import com.example.ui.screens.LibraryViewModel
@@ -107,7 +107,7 @@ class LibraryImportRobolectricTest {
     }
 
     @Test
-    fun decksCanBeGroupedAndFilteredByGroup() {
+    fun decksCanBeGrouped() {
         viewModel.importJsonFiles(
             files = listOf(
                 JsonFileContent("a.json", deckJson("Mazo A")),
@@ -124,19 +124,15 @@ class LibraryImportRobolectricTest {
         waitUntil { viewModel.uiState.value.groups == listOf("Redes") }
         assertTrue(viewModel.uiState.value.hasUngroupedDecks)
 
-        viewModel.selectGroupFilter(GroupFilter.Named("Redes"))
-        waitUntil { viewModel.uiState.value.decks.size == 2 }
-        assertEquals(setOf("Mazo A", "Mazo B"), viewModel.uiState.value.decks.map { it.title }.toSet())
+        assertEquals(
+            setOf("Mazo A", "Mazo B"),
+            viewModel.uiState.value.decks.filter { it.groupName == "Redes" }.map { it.title }.toSet()
+        )
 
-        viewModel.selectGroupFilter(GroupFilter.Ungrouped)
-        waitUntil { viewModel.uiState.value.decks.map { it.title } == listOf("Mazo C") }
-
-        // Moving the last decks out of "Redes" removes the group and falls back to all decks.
-        viewModel.selectGroupFilter(GroupFilter.Named("Redes"))
+        // Moving the last decks out of "Redes" removes the group.
         viewModel.setDeckGroup(byTitle.getValue("Mazo A").id, "")
         viewModel.setDeckGroup(byTitle.getValue("Mazo B").id, "")
         waitUntil { viewModel.uiState.value.groups.isEmpty() && viewModel.uiState.value.decks.size == 3 }
-        assertEquals(GroupFilter.All, viewModel.uiState.value.groupFilter)
 
         // Export keeps the group so it survives a re-import.
         viewModel.setDeckGroup(byTitle.getValue("Mazo C").id, "Seguridad")
@@ -158,11 +154,11 @@ class LibraryImportRobolectricTest {
         ids.forEach { viewModel.setDeckGroup(it, "Redez") }
         waitUntil { viewModel.uiState.value.groups == listOf("Redez") }
 
-        // Renaming while filtering by the group keeps the filter on the renamed group.
-        viewModel.selectGroupFilter(GroupFilter.Named("Redez"))
+        // Renaming a collapsed group keeps it collapsed.
+        viewModel.toggleGroupCollapsed("Redez")
         viewModel.renameGroup("Redez", " Redes ")
         waitUntil { viewModel.uiState.value.groups == listOf("Redes") }
-        assertEquals(GroupFilter.Named("Redes"), viewModel.uiState.value.groupFilter)
+        assertEquals(setOf("Redes"), viewModel.uiState.value.collapsedGroups)
         assertEquals(2, viewModel.uiState.value.decks.size)
 
         // Deleting the group keeps every deck, now without a group.
@@ -170,6 +166,60 @@ class LibraryImportRobolectricTest {
         waitUntil { viewModel.uiState.value.groups.isEmpty() }
         assertEquals(2, viewModel.uiState.value.allDecks.size)
         assertTrue(viewModel.uiState.value.allDecks.all { it.groupName.isEmpty() })
+    }
+
+    @Test
+    fun groupsCanBeReorderedAndCollapsed() {
+        viewModel.importJsonFiles(
+            files = listOf(
+                JsonFileContent("a.json", deckJson("Mazo A")),
+                JsonFileContent("b.json", deckJson("Mazo B")),
+                JsonFileContent("c.json", deckJson("Mazo C"))
+            )
+        )
+        waitUntil { viewModel.uiState.value.decks.size == 3 }
+        val byTitle = viewModel.uiState.value.decks.associateBy { it.title }
+        viewModel.setDeckGroup(byTitle.getValue("Mazo A").id, "Redes")
+        viewModel.setDeckGroup(byTitle.getValue("Mazo B").id, "Seguridad")
+        viewModel.setDeckGroup(byTitle.getValue("Mazo C").id, "Bases")
+        // Groups the user hasn't placed yet are sorted alphabetically.
+        waitUntil { viewModel.uiState.value.groups == listOf("Bases", "Redes", "Seguridad") }
+
+        viewModel.moveGroup("Seguridad", -1)
+        waitUntil { viewModel.uiState.value.groups == listOf("Bases", "Seguridad", "Redes") }
+        viewModel.moveGroup("Bases", 1)
+        waitUntil { viewModel.uiState.value.groups == listOf("Seguridad", "Bases", "Redes") }
+        // Moving past either end does nothing.
+        viewModel.moveGroup("Seguridad", -1)
+        viewModel.moveGroup("Redes", 1)
+        assertEquals(listOf("Seguridad", "Bases", "Redes"), viewModel.uiState.value.groups)
+
+        viewModel.toggleGroupCollapsed("Bases")
+        viewModel.toggleGroupCollapsed(GroupLayoutStore.UNGROUPED_KEY)
+        waitUntil { viewModel.uiState.value.collapsedGroups == setOf("Bases", GroupLayoutStore.UNGROUPED_KEY) }
+        viewModel.toggleGroupCollapsed("Bases")
+        waitUntil { viewModel.uiState.value.collapsedGroups == setOf(GroupLayoutStore.UNGROUPED_KEY) }
+        // Collapsing only hides decks on screen; they are all still listed.
+        assertEquals(3, viewModel.uiState.value.decks.size)
+    }
+
+    @Test
+    fun groupLayoutSurvivesARestart() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("group_layout_test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        GroupLayoutStore(prefs).apply {
+            setOrder(listOf("Seguridad", "Redes"))
+            toggleCollapsed("Redes")
+            toggleCollapsed(GroupLayoutStore.UNGROUPED_KEY)
+        }
+        val reloaded = GroupLayoutStore(prefs)
+        assertEquals(listOf("Seguridad", "Redes"), reloaded.order.value)
+        assertEquals(setOf("Redes", GroupLayoutStore.UNGROUPED_KEY), reloaded.collapsed.value)
+        assertEquals(
+            listOf("Seguridad", "Redes", "Bases"),
+            GroupLayoutStore.applyOrder(listOf("Bases", "Redes", "Seguridad"), reloaded.order.value)
+        )
     }
 
     @Test

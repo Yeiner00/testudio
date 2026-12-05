@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import com.example.data.local.NoctisDatabase
+import com.example.data.repository.GroupLayoutStore
 import com.example.data.repository.QuizRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,8 @@ class TestudioApplication : Application() {
         QuizRepository(
             deckDao = db.deckDao(),
             questionDao = db.questionDao(),
-            studySessionDao = db.studySessionDao()
+            studySessionDao = db.studySessionDao(),
+            groupLayout = GroupLayoutStore(getSharedPreferences("testudio_prefs", MODE_PRIVATE))
         )
     }
 

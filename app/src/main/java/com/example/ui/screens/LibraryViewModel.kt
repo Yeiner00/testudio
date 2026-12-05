@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.DeckWithStats
 import com.example.data.model.DeckLaunchResult
 import com.example.data.repository.ExportedDeckFile
+import com.example.data.repository.GroupLayoutStore
 import com.example.data.repository.QuizRepository
 import com.example.domain.DeckSearchEngine
 import kotlinx.coroutines.Dispatchers
@@ -33,25 +34,18 @@ data class JsonFileContent(val name: String, val content: String)
 /** A picked file that could not be read or imported. */
 data class JsonFileError(val name: String, val message: String)
 
-/** Library filter by deck group. */
-@Immutable
-sealed interface GroupFilter {
-    data object All : GroupFilter
-    data object Ungrouped : GroupFilter
-    data class Named(val name: String) : GroupFilter
-}
-
 @Immutable
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val searchQuery: String = "",
     val decks: List<DeckWithStats> = emptyList(),
-    /** Every group name in use, sorted alphabetically. */
+    /** Every group name in use, in the order the user gave them. */
     val groups: List<String> = emptyList(),
     val hasUngroupedDecks: Boolean = false,
-    /** Every deck, ignoring search and group filters (used by the group editor). */
+    /** Collapsed groups; [GroupLayoutStore.UNGROUPED_KEY] stands for "Sin grupo". */
+    val collapsedGroups: Set<String> = emptySet(),
+    /** Every deck, ignoring search (used by the group editor). */
     val allDecks: List<DeckWithStats> = emptyList(),
-    val groupFilter: GroupFilter = GroupFilter.All,
     val totalDecksCount: Int = 0,
     val nowMillis: Long = System.currentTimeMillis(),
     val isImporting: Boolean = false,
@@ -79,47 +73,35 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .debounce { query -> if (query.isEmpty()) 0L else 150L }
 
-    private val groupFilter = MutableStateFlow<GroupFilter>(GroupFilter.All)
+    private val groupLayout = repository.groupLayout
 
     private data class FilteredDecks(
         val decks: List<DeckWithStats>,
         val groups: List<String>,
         val hasUngrouped: Boolean,
-        val groupFilter: GroupFilter,
+        val collapsed: Set<String>,
         val allDecks: List<DeckWithStats>
     )
 
-    // Waits for the sample decks to be seeded, then observes every deck. Search and group
-    // filters run in memory, so typing does not re-run the query.
+    // Waits for the sample decks to be seeded, then observes every deck. Search runs in
+    // memory, so typing does not re-run the query.
     private val filteredDecks = combine(
         repository.isSeeded
             .filter { it }
             .distinctUntilChanged()
             .flatMapLatest { repository.observeDecksWithStats() },
         debouncedQuery,
-        groupFilter
-    ) { decks, query, requestedFilter ->
-        val groups = decks.map { it.groupName }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        groupLayout.order,
+        groupLayout.collapsed
+    ) { decks, query, order, collapsed ->
+        val groups = GroupLayoutStore.applyOrder(
+            decks.map { it.groupName }.filter { it.isNotBlank() },
+            order
+        )
         val hasUngrouped = decks.any { it.groupName.isBlank() }
-        // A filter whose group no longer exists (its last deck was moved or deleted) falls back to all.
-        val filter = when (requestedFilter) {
-            GroupFilter.All -> GroupFilter.All
-            GroupFilter.Ungrouped -> if (hasUngrouped && groups.isNotEmpty()) requestedFilter else GroupFilter.All
-            is GroupFilter.Named -> if (requestedFilter.name in groups) requestedFilter else GroupFilter.All
-        }
         val tokens = DeckSearchEngine.tokenize(query)
-        val visible = decks.filter { deck ->
-            val matchesGroup = when (filter) {
-                GroupFilter.All -> true
-                GroupFilter.Ungrouped -> deck.groupName.isBlank()
-                is GroupFilter.Named -> deck.groupName == filter.name
-            }
-            matchesGroup && (tokens.isEmpty() || DeckSearchEngine.matchesTitle(deck.title, tokens))
-        }
-        FilteredDecks(visible, groups, hasUngrouped, filter, decks)
+        val visible = if (tokens.isEmpty()) decks else decks.filter { DeckSearchEngine.matchesTitle(it.title, tokens) }
+        FilteredDecks(visible, groups, hasUngrouped, collapsed, decks)
     }
 
     private val decksState = combine(
@@ -133,8 +115,8 @@ class LibraryViewModel(
             decks = filtered.decks,
             groups = filtered.groups,
             hasUngroupedDecks = filtered.hasUngrouped,
+            collapsedGroups = filtered.collapsed,
             allDecks = filtered.allDecks,
-            groupFilter = filtered.groupFilter,
             totalDecksCount = filtered.decks.size,
             nowMillis = now
         )
@@ -187,8 +169,18 @@ class LibraryViewModel(
         onSearchQueryChange("")
     }
 
-    fun selectGroupFilter(filter: GroupFilter) {
-        groupFilter.value = filter
+    /** Shows or hides a group's decks; [GroupLayoutStore.UNGROUPED_KEY] toggles "Sin grupo". */
+    fun toggleGroupCollapsed(key: String) {
+        groupLayout.toggleCollapsed(key)
+    }
+
+    /** Moves a group one place up ([delta] = -1) or down (+1) in the library. */
+    fun moveGroup(name: String, delta: Int) {
+        val groups = uiState.value.groups
+        val from = groups.indexOf(name)
+        val to = from + delta
+        if (from < 0 || to !in groups.indices) return
+        groupLayout.setOrder(groups.toMutableList().apply { add(to, removeAt(from)) })
     }
 
     /** Moves a deck into [groupName]; blank removes it from its group. */
@@ -200,10 +192,6 @@ class LibraryViewModel(
 
     /** Renames a group; a blank [newName] deletes it (its decks become ungrouped). */
     fun renameGroup(oldName: String, newName: String) {
-        val current = groupFilter.value
-        if (current is GroupFilter.Named && current.name == oldName && newName.isNotBlank()) {
-            groupFilter.value = GroupFilter.Named(newName.trim().replace(Regex("\\s+"), " "))
-        }
         viewModelScope.launch {
             repository.renameGroup(oldName, newName)
         }
