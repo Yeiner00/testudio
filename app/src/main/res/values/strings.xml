@@ -31,7 +31,6 @@
     <string name="menu_delete_deck">Eliminar</string>
     <string name="menu_move_to_group">Mover a grupo</string>
     <string name="menu_group_current">Grupo: %1$s</string>
-    <string name="group_filter_all">Todos</string>
     <string name="group_ungrouped">Sin grupo</string>
     <string name="group_dialog_title">Mover a grupo</string>
     <string name="group_dialog_subtitle">Agrupa tus mazos por tema, por ejemplo Redes, Seguridad o Guardacostas.</string>
@@ -39,6 +38,11 @@
     <string name="group_new_placeholder">Nombre del grupo</string>
     <string name="action_create_group">Crear y mover</string>
     <string name="group_edit_title">Editar grupo</string>
+    <string name="group_collapse">Contraer grupo</string>
+    <string name="group_expand">Expandir grupo</string>
+    <string name="group_move">Mover grupo</string>
+    <string name="group_move_up">Mover arriba</string>
+    <string name="group_move_down">Mover abajo</string>
     <string name="group_edit_name_label">Nombre</string>
     <string name="group_edit_decks_label">Mazos en el grupo (%1$d)</string>
     <string name="group_remove_deck">Quitar %1$s del grupo</string>

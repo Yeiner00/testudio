@@ -6,12 +6,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,13 +26,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +44,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -56,14 +60,13 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +94,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +118,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.DeckWithStats
+import com.example.data.repository.GroupLayoutStore
 import com.example.domain.SpacedRepetitionEngine
 import com.example.ui.components.ImportDeckModalSheet
 import com.example.ui.components.JsonGuideModalSheet
@@ -348,35 +353,22 @@ fun LibraryScreen(
                             }
                         }
 
-                        if (uiState.groups.isNotEmpty()) {
-                            GroupFilterRow(
-                                groups = uiState.groups,
-                                hasUngrouped = uiState.hasUngroupedDecks,
-                                selected = uiState.groupFilter,
-                                onSelect = viewModel::selectGroupFilter
-                            )
-                        }
-
-                        // In the "all" view decks are listed under a header per group; filtering by
-                        // one group shows just its header. Tapping a group header edits the group.
+                        // Decks are listed under a header per group, in the user's order, with
+                        // "Sin grupo" last. While searching every group is shown open.
                         val ungroupedLabel = stringResource(R.string.group_ungrouped)
-                        val sections = remember(uiState.decks, uiState.groups, uiState.groupFilter, ungroupedLabel) {
-                            when (val filter = uiState.groupFilter) {
-                                is GroupFilter.Named -> listOf(DeckSection(filter.name, filter.name, uiState.decks))
-                                GroupFilter.Ungrouped -> listOf(DeckSection(null, null, uiState.decks))
-                                GroupFilter.All -> if (uiState.groups.isEmpty()) {
-                                    listOf(DeckSection(null, null, uiState.decks))
-                                } else {
-                                    val byGroup = uiState.decks.groupBy { it.groupName }
-                                    val named = byGroup.keys
-                                        .filter { it.isNotBlank() }
-                                        .sortedWith(String.CASE_INSENSITIVE_ORDER)
-                                        .map { DeckSection(it, it, byGroup.getValue(it)) }
-                                    val ungrouped = byGroup[""]
-                                        ?.let { listOf(DeckSection(ungroupedLabel, null, it)) }
-                                        .orEmpty()
-                                    named + ungrouped
+                        val isSearching = uiState.searchQuery.isNotBlank()
+                        val sections = remember(uiState.decks, uiState.groups, ungroupedLabel) {
+                            if (uiState.groups.isEmpty()) {
+                                listOf(DeckSection(null, null, GroupLayoutStore.UNGROUPED_KEY, uiState.decks))
+                            } else {
+                                val byGroup = uiState.decks.groupBy { it.groupName }
+                                val named = uiState.groups.mapNotNull { name ->
+                                    byGroup[name]?.let { DeckSection(name, name, name, it) }
                                 }
+                                val ungrouped = byGroup[""]
+                                    ?.let { listOf(DeckSection(ungroupedLabel, null, GroupLayoutStore.UNGROUPED_KEY, it)) }
+                                    .orEmpty()
+                                named + ungrouped
                             }
                         }
 
@@ -397,17 +389,28 @@ fun LibraryScreen(
                                         EmptyLibraryMinimalCard()
                                     }
                                 }
-                            } else sections.forEachIndexed { sectionIndex, (header, editableGroup, sectionDecks) ->
+                            } else sections.forEach { (header, groupName, collapseKey, sectionDecks) ->
+                                val isCollapsed = header != null && !isSearching && collapseKey in uiState.collapsedGroups
                                 if (header != null) {
-                                    item(key = "group_header_$sectionIndex", contentType = "group_header") {
+                                    item(key = "group_header_$collapseKey", contentType = "group_header") {
+                                        val position = groupName?.let { uiState.groups.indexOf(it) } ?: -1
                                         GroupSectionHeader(
                                             title = header,
                                             count = sectionDecks.size,
-                                            onEdit = editableGroup?.let { name -> { groupPendingEdit = name } }
+                                            collapsed = isCollapsed,
+                                            onToggleCollapsed = { viewModel.toggleGroupCollapsed(collapseKey) },
+                                            onEdit = groupName?.let { name -> { groupPendingEdit = name } },
+                                            onMoveUp = groupName
+                                                ?.takeIf { position > 0 }
+                                                ?.let { name -> { viewModel.moveGroup(name, -1) } },
+                                            onMoveDown = groupName
+                                                ?.takeIf { position in 0 until uiState.groups.lastIndex }
+                                                ?.let { name -> { viewModel.moveGroup(name, 1) } },
+                                            modifier = Modifier.animateItem()
                                         )
                                     }
                                 }
-                                items(sectionDecks, key = { it.id }, contentType = { "deck" }) { deck ->
+                                if (!isCollapsed) items(sectionDecks, key = { it.id }, contentType = { "deck" }) { deck ->
                                     val onCardClick = remember(deck.id, noActiveMessage) {
                                         {
                                             viewModel.onDeckCardClicked(
@@ -426,6 +429,7 @@ fun LibraryScreen(
                                     val onGroupClick = remember(deck) { { deckPendingGroup = deck } }
 
                                     DeckCard(
+                                        modifier = Modifier.animateItem(),
                                         deck = deck,
                                         nowMillis = uiState.nowMillis,
                                         onCardClick = onCardClick,
@@ -686,7 +690,8 @@ private fun DeckCard(
     onFlaggedClick: () -> Unit,
     onDetailsClick: () -> Unit,
     onExportClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val lastCompletedText = rememberLastCompletedText(deck.lastCompletedAt, nowMillis)
@@ -696,7 +701,7 @@ private fun DeckCard(
         shape = MaterialTheme.shapes.large,
         color = SurfaceMuted,
         border = BorderStroke(1.dp, HairlineBorderStrong),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("deck_card_${deck.id}")
     ) {
@@ -1224,148 +1229,158 @@ private fun EmptyLibraryMinimalCard() {
     }
 }
 
-@Composable
-private fun GroupFilterRow(
-    groups: List<String>,
-    hasUngrouped: Boolean,
-    selected: GroupFilter,
-    onSelect: (GroupFilter) -> Unit
-) {
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .testTag("group_filter_row"),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "all") {
-            GroupChip(
-                label = stringResource(R.string.group_filter_all),
-                selected = selected == GroupFilter.All,
-                testTag = "group_chip_all",
-                onClick = { onSelect(GroupFilter.All) }
-            )
-        }
-        items(groups, key = { "group_$it" }) { name ->
-            GroupChip(
-                label = name,
-                selected = selected == GroupFilter.Named(name),
-                testTag = "group_chip_$name",
-                onClick = { onSelect(GroupFilter.Named(name)) }
-            )
-        }
-        if (hasUngrouped) {
-            item(key = "ungrouped") {
-                GroupChip(
-                    label = stringResource(R.string.group_ungrouped),
-                    selected = selected == GroupFilter.Ungrouped,
-                    testTag = "group_chip_ungrouped",
-                    onClick = { onSelect(GroupFilter.Ungrouped) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GroupChip(
-    label: String,
-    selected: Boolean,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = InkPrimary,
-            selectedLabelColor = BackgroundPaper,
-            containerColor = SurfaceWhite,
-            labelColor = InkSecondary
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = HairlineBorder,
-            selectedBorderColor = InkPrimary
-        ),
-        modifier = Modifier
-            .widthIn(max = 200.dp)
-            .testTag(testTag)
-    )
-}
-
 /** A block of decks in the library list, optionally under a header. */
 private data class DeckSection(
+    /** Header text; null when the library has no groups and decks are listed plainly. */
     val title: String?,
-    /** Group edited when the header is tapped; null for "Sin grupo" or no header. */
-    val editableGroup: String?,
+    /** Group name, or null for "Sin grupo" (which can't be edited or moved). */
+    val groupName: String?,
+    /** Key that remembers whether the section is collapsed. */
+    val collapseKey: String,
     val decks: List<DeckWithStats>
 )
 
+/**
+ * Tapping the row folds or unfolds the group; tapping its name edits it; a long press offers
+ * to move it up or down.
+ */
 @Composable
-private fun GroupSectionHeader(title: String, count: Int, onEdit: (() -> Unit)?) {
-    val editLabel = stringResource(R.string.group_edit_title)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .then(
-                if (onEdit != null) {
-                    Modifier
-                        .clickable(onClickLabel = editLabel, onClick = onEdit)
-                        .testTag("group_header_$title")
-                } else {
-                    Modifier
-                }
-            )
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Folder,
-            contentDescription = null,
-            tint = InkSecondary,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = InkSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = InkSecondary.copy(alpha = 0.7f)
-        )
-        if (onEdit != null) {
+private fun GroupSectionHeader(
+    title: String,
+    count: Int,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    var moveMenuOpen by remember { mutableStateOf(false) }
+    val canMove = onMoveUp != null || onMoveDown != null
+    val openMoveMenu: (() -> Unit)? = if (canMove) ({ moveMenuOpen = true }) else null
+    val moveLabel = stringResource(R.string.group_move)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (collapsed) -90f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "group_chevron"
+    )
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp)
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .combinedClickable(
+                    onClickLabel = stringResource(
+                        if (collapsed) R.string.group_expand else R.string.group_collapse
+                    ),
+                    onLongClickLabel = moveLabel,
+                    onLongClick = openMoveMenu,
+                    onClick = onToggleCollapsed
+                )
+                .testTag("group_header_$title"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Icon(
-                imageVector = Icons.Outlined.Edit,
+                imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = InkSecondary,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(chevronRotation)
+            )
+            Icon(
+                imageVector = Icons.Outlined.Folder,
+                contentDescription = null,
+                tint = InkSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .then(
+                        if (onEdit != null) {
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .combinedClickable(
+                                    onClickLabel = stringResource(R.string.group_edit_title),
+                                    onLongClickLabel = moveLabel,
+                                    onLongClick = openMoveMenu,
+                                    onClick = onEdit
+                                )
+                                .testTag("group_name_$title")
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 4.dp, vertical = 12.dp)
+            )
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSecondary.copy(alpha = 0.7f)
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+                    .height(1.dp)
+                    .background(HairlineBorder)
             )
         }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(HairlineBorder)
-        )
+
+        DropdownMenu(
+            expanded = moveMenuOpen,
+            onDismissRequest = { moveMenuOpen = false },
+            containerColor = SurfaceWhite
+        ) {
+            if (onMoveUp != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.group_move_up),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Outlined.ArrowUpward, contentDescription = null, tint = InkPrimary)
+                    },
+                    onClick = {
+                        moveMenuOpen = false
+                        onMoveUp()
+                    },
+                    modifier = Modifier.testTag("group_move_up_$title")
+                )
+            }
+            if (onMoveDown != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.group_move_down),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Outlined.ArrowDownward, contentDescription = null, tint = InkPrimary)
+                    },
+                    onClick = {
+                        moveMenuOpen = false
+                        onMoveDown()
+                    },
+                    modifier = Modifier.testTag("group_move_down_$title")
+                )
+            }
+        }
     }
 }
 

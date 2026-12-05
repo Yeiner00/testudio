@@ -48,7 +48,9 @@ data class ExportedDeckFile(
 class QuizRepository(
     private val deckDao: DeckDao,
     private val questionDao: QuestionDao,
-    private val studySessionDao: StudySessionDao
+    private val studySessionDao: StudySessionDao,
+    /** Group order and collapsed state for the library. */
+    val groupLayout: GroupLayoutStore = GroupLayoutStore()
 ) {
     private val seedMutex = Mutex()
     private val _isSeeded = MutableStateFlow(false)
@@ -254,7 +256,9 @@ class QuizRepository(
      */
     suspend fun renameGroup(oldName: String, newName: String) = withContext(Dispatchers.IO) {
         if (oldName.isBlank()) return@withContext
-        deckDao.renameGroup(oldName, normalizeGroupName(newName))
+        val normalized = normalizeGroupName(newName)
+        deckDao.renameGroup(oldName, normalized)
+        groupLayout.rename(oldName, normalized)
     }
 
     private fun normalizeGroupName(name: String): String = name.trim().replace(Regex("\\s+"), " ")
