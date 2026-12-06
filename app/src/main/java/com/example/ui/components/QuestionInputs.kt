@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -97,12 +95,12 @@ fun SingleChoiceInput(
 
             val bg by animateColorAsState(
                 targetValue = targetBg,
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "single_bg"
             )
             val border by animateColorAsState(
                 targetValue = targetBorder,
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "single_border"
             )
             val contentAlpha = if (isEvaluated && !isCorrectOption && !isChosen) 0.55f else 1f
@@ -208,7 +206,7 @@ fun TrueFalseInput(
                     isChosen -> WrongRedBg
                     else -> SurfaceWhite
                 },
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "tf_bg"
             )
             val border by animateColorAsState(
@@ -219,7 +217,7 @@ fun TrueFalseInput(
                     isChosen -> WrongRedBorder
                     else -> HairlineBorder
                 },
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "tf_border"
             )
 
@@ -304,12 +302,12 @@ fun MultipleChoiceInput(
 
             val bg by animateColorAsState(
                 targetValue = targetBg,
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "mc_bg"
             )
             val border by animateColorAsState(
                 targetValue = targetBorder,
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                 label = "mc_border"
             )
 
@@ -450,7 +448,7 @@ fun MatchingInput(
                             assignedRight != null -> CobaltSoft.copy(alpha = 0.45f)
                             else -> SurfaceWhite
                         },
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                         label = "match_left_bg"
                     )
                     val border by animateColorAsState(
@@ -461,7 +459,7 @@ fun MatchingInput(
                             assignedRight != null -> CobaltBorder
                             else -> HairlineBorder
                         },
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                         label = "match_left_border"
                     )
 
@@ -550,7 +548,7 @@ fun MatchingInput(
                             linkedLeftIdx != null -> CobaltSoft.copy(alpha = 0.5f)
                             else -> SurfaceWhite
                         },
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                         label = "match_right_bg"
                     )
                     val border by animateColorAsState(
@@ -561,7 +559,7 @@ fun MatchingInput(
                             activeLeftIndex != null -> CobaltAccent.copy(alpha = 0.5f)
                             else -> HairlineBorder
                         },
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                         label = "match_right_border"
                     )
 

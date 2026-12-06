@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -205,7 +203,7 @@ fun FlaggedQuestionsScreen(
         ) {
             AnimatedVisibility(
                 visible = !uiState.isLoading,
-                enter = fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 modifier = Modifier.fillMaxSize()
             ) {
                 Box(

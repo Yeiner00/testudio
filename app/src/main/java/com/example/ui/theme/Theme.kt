@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -47,6 +48,9 @@ fun NoctisQuizTheme(
 ) {
     MaterialTheme(
         colorScheme = NoctisOledColorScheme,
+        // Material 3 Expressive motion: spring-based, slightly bouncy transitions for the
+        // built-in components (dialogs, sheets, button shape morphs).
+        motionScheme = MotionScheme.expressive(),
         typography = NoctisTypography,
         shapes = NoctisShapes,
         content = content

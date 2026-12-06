@@ -3,9 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -50,6 +48,7 @@ import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -294,7 +293,7 @@ fun QuizSessionScreen(
                                     viewModel.revealAnswer()
                                 },
                                 enabled = canSubmit,
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = quizButtonShapes(),
                                 border = BorderStroke(
                                     width = 1.dp,
                                     color = if (canSubmit) HairlineBorderStrong else HairlineBorder
@@ -317,7 +316,7 @@ fun QuizSessionScreen(
                                     viewModel.continueWithoutFeedback()
                                 },
                                 enabled = canSubmit,
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = quizButtonShapes(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = InkPrimary,
                                     contentColor = BackgroundPaper
@@ -349,7 +348,7 @@ fun QuizSessionScreen(
                                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                         viewModel.revealReviewedAnswer()
                                     },
-                                    shape = MaterialTheme.shapes.medium,
+                                    shapes = quizButtonShapes(),
                                     border = BorderStroke(1.dp, HairlineBorderStrong),
                                     modifier = Modifier
                                         .weight(1f)
@@ -369,7 +368,7 @@ fun QuizSessionScreen(
                                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                     viewModel.nextQuestion()
                                 },
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = quizButtonShapes(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = InkPrimary,
                                     contentColor = BackgroundPaper
@@ -398,17 +397,18 @@ fun QuizSessionScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
+            val motion = MaterialTheme.motionScheme
             AnimatedContent(
                 targetState = uiState.currentIndex to question.id,
                 transitionSpec = {
                     val goingForward = targetState.first >= initialState.first
                     val inOffset: (Int) -> Int = { width -> if (goingForward) width / 12 else -width / 12 }
                     val outOffset: (Int) -> Int = { width -> if (goingForward) -width / 12 else width / 12 }
-                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing), inOffset) +
-                        fadeIn(tween(260, easing = FastOutSlowInEasing)))
+                    (slideInHorizontally(motion.defaultSpatialSpec(), inOffset) +
+                        fadeIn(motion.defaultEffectsSpec()))
                         .togetherWith(
-                            slideOutHorizontally(tween(240, easing = FastOutSlowInEasing), outOffset) +
-                                fadeOut(tween(200, easing = FastOutSlowInEasing))
+                            slideOutHorizontally(motion.fastSpatialSpec(), outOffset) +
+                                fadeOut(motion.fastEffectsSpec())
                         )
                 },
                 label = "question_card_transition",
@@ -621,7 +621,7 @@ fun QuizSessionScreen(
 
                         AnimatedVisibility(
                             visible = slotEvaluation != null,
-                            enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing))
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
                         ) {
                             slotEvaluation?.let { eval ->
                                 EvaluationFeedbackBox(
@@ -693,7 +693,7 @@ private fun SegmentedQuizProgressBar(
     val clampedActive = activeSegments.coerceIn(0, safeTotal)
     val animatedActive by animateFloatAsState(
         targetValue = clampedActive.toFloat(),
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "segmented_quiz_progress"
     )
     val filledColor = InkPrimary
@@ -831,7 +831,7 @@ private fun DontKnowButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shapes = quizButtonShapes(),
         border = BorderStroke(1.dp, HairlineBorderStrong),
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier
@@ -848,3 +848,13 @@ private fun DontKnowButton(
         )
     }
 }
+
+/**
+ * Material 3 Expressive press feedback for the quiz action buttons: the corners tighten while the
+ * button is held and spring back on release (animated by the theme's expressive motion scheme).
+ */
+@Composable
+private fun quizButtonShapes(): ButtonShapes = ButtonDefaults.shapes(
+    shape = MaterialTheme.shapes.medium,
+    pressedShape = RoundedCornerShape(6.dp)
+)
