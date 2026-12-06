@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -61,6 +60,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -78,6 +79,7 @@ import com.example.ui.theme.CorrectGreenBorder
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InputBorder
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SurfaceMuted
@@ -200,8 +202,9 @@ fun ImportDeckModalSheet(
 
             HorizontalDivider(color = HairlineBorder)
 
+            val pasteLabel = stringResource(R.string.import_paste_label)
             Text(
-                text = stringResource(R.string.import_paste_label),
+                text = pasteLabel,
                 style = MaterialTheme.typography.labelLarge,
                 color = InkPrimary
             )
@@ -216,7 +219,7 @@ fun ImportDeckModalSheet(
                     Text(
                         text = stringResource(R.string.import_paste_hint),
                         style = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 12.sp),
-                        color = InkSecondary.copy(alpha = 0.6f)
+                        color = InkSecondary
                     )
                 },
                 textStyle = TextStyle(
@@ -230,12 +233,14 @@ fun ImportDeckModalSheet(
                 shape = MaterialTheme.shapes.medium,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = InkPrimary,
-                    unfocusedBorderColor = HairlineBorder,
+                    unfocusedBorderColor = InputBorder,
                     focusedContainerColor = SurfaceMuted.copy(alpha = 0.5f),
                     unfocusedContainerColor = SurfaceMuted.copy(alpha = 0.5f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Ties the visible label above to the field for TalkBack.
+                    .semantics { contentDescription = pasteLabel }
                     .testTag("paste_json_input")
             )
 
@@ -254,7 +259,7 @@ fun ImportDeckModalSheet(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("submit_pasted_json_button")
             ) {
                 Text(
@@ -269,7 +274,7 @@ fun ImportDeckModalSheet(
                 border = BorderStroke(1.dp, HairlineBorderStrong),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .minimumInteractiveComponentSize()
                     .testTag("json_guide_button")
             ) {
@@ -378,7 +383,7 @@ fun JsonGuideModalSheet(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .heightIn(min = 50.dp)
                     .testTag("copy_template_button")
             ) {
                 Icon(

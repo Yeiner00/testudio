@@ -21,6 +21,7 @@
     <string name="action_clear_search">Limpiar búsqueda</string>
     <string name="action_import_json">Importar JSON</string>
     <string name="empty_library_title">Sin mazos todavía</string>
+    <string name="empty_library_subtitle">Importa un mazo en formato JSON, o copia la plantilla para escribir el tuyo.</string>
     <string name="deck_menu_description">Opciones del mazo</string>
     <string name="menu_question_count">Preguntas: %1$d</string>
     <string name="menu_edit_deck">Editar</string>
@@ -49,6 +50,17 @@
     <string name="group_delete">Eliminar grupo</string>
     <string name="group_delete_confirm">Los mazos de \"%1$s\" no se borran: pasan a Sin grupo.</string>
     <string name="action_save">Guardar</string>
+    <plurals name="questions_count">
+        <item quantity="one">%d pregunta</item>
+        <item quantity="many">%d preguntas</item>
+        <item quantity="other">%d preguntas</item>
+    </plurals>
+    <string name="import_success_single">Mazo importado con %1$s</string>
+    <string name="import_success_many">%1$d mazos importados (%2$s)</string>
+    <string name="import_partial_header">Se importaron %1$d de %2$d archivos. No se pudieron importar:</string>
+    <string name="import_none_header">No se pudo importar ningún archivo:</string>
+    <string name="import_error_invalid_json">Formato JSON no válido.</string>
+    <string name="export_error_generic">No se pudo exportar el mazo</string>
     <string name="export_json_success">Mazo exportado correctamente</string>
     <string name="export_json_error">No se pudo exportar el archivo JSON</string>
     <string name="question_count_dialog_title">Preguntas por test</string>
@@ -63,7 +75,6 @@
     <string name="action_practice_anyway">Repasar de todas formas</string>
     <string name="action_close">Cerrar</string>
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
-    <string name="press_back_again_to_exit">Toca atrás otra vez para salir</string>
 
     <!-- Import & Guide -->
     <string name="import_sheet_title">Importar mazo JSON</string>
@@ -98,6 +109,10 @@
     <string name="action_select_all">Marcar todo</string>
     <string name="action_deselect_all">Desmarcar todo</string>
     <string name="action_reset_cooldowns">Reiniciar esperas</string>
+    <string name="reset_cooldowns_title">¿Reiniciar esperas?</string>
+    <string name="reset_cooldowns_message">Todas las preguntas de este mazo quedarán disponibles ahora. Se pierde la espera programada de cada una; su intervalo y su historial se conservan.</string>
+    <string name="action_reset">Reiniciar</string>
+    <string name="reset_cooldowns_done">Todas las preguntas están listas para practicar</string>
     <string name="status_ready_now">Lista ahora</string>
     <string name="status_needs_review">Reforzar · %1$s</string>
     <string name="status_cooldown">En espera · %1$s</string>
@@ -153,6 +168,18 @@
     <string name="matching_left_header">Concepto</string>
     <string name="matching_right_header">Correspondencia</string>
     <string name="matching_correct_pair">Correcta: %1$s</string>
+
+    <!-- Accessibility (TalkBack) states -->
+    <string name="a11y_option_correct">Respuesta correcta</string>
+    <string name="a11y_option_missed">Respuesta correcta, faltó marcarla</string>
+    <string name="a11y_option_chosen_correct">Tu elección, correcta</string>
+    <string name="a11y_option_chosen_wrong">Tu elección, incorrecta</string>
+    <string name="a11y_matching_selected">Seleccionado. Toca su correspondencia en la columna derecha</string>
+    <string name="a11y_matching_paired">Emparejado con %1$s</string>
+    <string name="a11y_matching_paired_correct">Emparejado con %1$s, correcto</string>
+    <string name="a11y_matching_paired_wrong">Emparejado con %1$s, incorrecto</string>
+    <string name="a11y_matching_unpaired">Sin emparejar</string>
+    <string name="a11y_quiz_progress">Pregunta %1$d de %2$d</string>
 
     <!-- Summary -->
     <string name="summary_title">Resumen de práctica</string>

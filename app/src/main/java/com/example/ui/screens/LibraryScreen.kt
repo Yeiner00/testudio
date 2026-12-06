@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.os.SystemClock
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -63,6 +61,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -73,7 +73,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -83,11 +82,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +95,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -127,6 +123,7 @@ import com.example.ui.theme.CobaltSoft
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.HairlineBorderStrong
 import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InputBorder
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.SurfaceMuted
 import com.example.ui.theme.SurfaceWhite
@@ -139,12 +136,10 @@ fun LibraryScreen(
     onStartQuiz: (deckId: Long, questionIds: List<Long>) -> Unit,
     onEditDeck: (Long) -> Unit,
     onOpenDetails: (Long) -> Unit,
-    onOpenDeckFlagged: (Long) -> Unit,
-    onExitApp: () -> Unit = {}
+    onOpenDeckFlagged: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportSheet by remember { mutableStateOf(false) }
@@ -155,35 +150,9 @@ fun LibraryScreen(
     var groupPendingEdit by rememberSaveable { mutableStateOf<String?>(null) }
     // Saveable so it survives the Activity being recreated while the file picker is open.
     var pendingExportDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var lastBackPressTimeMs by remember { mutableLongStateOf(0L) }
     val noActiveMessage = stringResource(R.string.no_active_questions_message)
     val exportSuccessMessage = stringResource(R.string.export_json_success)
     val exportErrorMessage = stringResource(R.string.export_json_error)
-    val pressBackAgainMessage = stringResource(R.string.press_back_again_to_exit)
-
-    val hasBlockingOverlay = showImportSheet ||
-        showGuideSheet ||
-        deckPendingDelete != null ||
-        deckPendingLimitPicker != null ||
-        deckPendingGroup != null ||
-        groupPendingEdit != null ||
-        uiState.pendingCooldownLaunch != null
-
-    BackHandler(enabled = !hasBlockingOverlay) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastBackPressTimeMs <= 2_000L) {
-            onExitApp()
-        } else {
-            lastBackPressTimeMs = now
-            coroutineScope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = pressBackAgainMessage,
-                    duration = SnackbarDuration.Short
-                )
-            }
-        }
-    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -384,7 +353,10 @@ fun LibraryScreen(
                                             onClearSearch = viewModel::clearSearchQuery
                                         )
                                     } else {
-                                        EmptyLibraryMinimalCard()
+                                        EmptyLibraryMinimalCard(
+                                            onImport = { showImportSheet = true },
+                                            onOpenGuide = { showGuideSheet = true }
+                                        )
                                     }
                                 }
                             } else sections.forEach { (header, groupName, collapseKey, sectionDecks) ->
@@ -1043,7 +1015,7 @@ private fun DeckSearchBar(
         focusedContainerColor = SurfaceWhite,
         unfocusedContainerColor = SurfaceWhite,
         focusedBorderColor = CobaltBorder,
-        unfocusedBorderColor = HairlineBorder,
+        unfocusedBorderColor = InputBorder,
         cursorColor = CobaltAccent,
         focusedTextColor = InkPrimary,
         unfocusedTextColor = InkPrimary
@@ -1063,7 +1035,7 @@ private fun DeckSearchBar(
             onSearch = { focusManager.clearFocus() }
         ),
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .testTag("deck_search_input")
     ) { innerTextField ->
         OutlinedTextFieldDefaults.DecorationBox(
@@ -1190,7 +1162,10 @@ private fun EmptySearchResultsCard(
 }
 
 @Composable
-private fun EmptyLibraryMinimalCard() {
+private fun EmptyLibraryMinimalCard(
+    onImport: () -> Unit,
+    onOpenGuide: () -> Unit
+) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = SurfaceWhite,
@@ -1223,6 +1198,41 @@ private fun EmptyLibraryMinimalCard() {
                 style = MaterialTheme.typography.titleLarge,
                 color = InkPrimary
             )
+            Text(
+                text = stringResource(R.string.empty_library_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onImport,
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = InkPrimary,
+                    contentColor = BackgroundPaper
+                ),
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .minimumInteractiveComponentSize()
+                    .testTag("empty_library_import_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_import_json),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            TextButton(
+                onClick = onOpenGuide,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("empty_library_guide_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_view_json_example),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CobaltAccent
+                )
+            }
         }
     }
 }
@@ -1324,7 +1334,7 @@ private fun GroupSectionHeader(
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = InkSecondary.copy(alpha = 0.7f)
+                color = InkSecondary
             )
             Box(
                 modifier = Modifier
@@ -1429,7 +1439,7 @@ private fun EditGroupDialog(
                         focusedContainerColor = SurfaceWhite,
                         unfocusedContainerColor = SurfaceWhite,
                         focusedBorderColor = CobaltBorder,
-                        unfocusedBorderColor = HairlineBorder,
+                        unfocusedBorderColor = InputBorder,
                         cursorColor = CobaltAccent,
                         focusedTextColor = InkPrimary,
                         unfocusedTextColor = InkPrimary
@@ -1651,7 +1661,7 @@ private fun MoveToGroupDialog(
                         focusedContainerColor = SurfaceWhite,
                         unfocusedContainerColor = SurfaceWhite,
                         focusedBorderColor = CobaltBorder,
-                        unfocusedBorderColor = HairlineBorder,
+                        unfocusedBorderColor = InputBorder,
                         cursorColor = CobaltAccent,
                         focusedTextColor = InkPrimary,
                         unfocusedTextColor = InkPrimary

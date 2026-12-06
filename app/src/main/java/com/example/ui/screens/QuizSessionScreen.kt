@@ -12,7 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +24,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -72,12 +76,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -155,17 +166,12 @@ fun QuizSessionScreen(
         containerColor = BackgroundPaper,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            // Short windows (phone in landscape) get one row instead of two, so the question
+            // keeps most of the height.
+            val compactHeight = LocalConfiguration.current.screenHeightDp < 480
+            val titleRow: @Composable (Modifier) -> Unit = { rowModifier ->
                 Row(
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth(),
+                    modifier = rowModifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -195,13 +201,10 @@ fun QuizSessionScreen(
                             .padding(end = 12.dp)
                     )
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
+            }
+            val progressRow: @Composable (Modifier) -> Unit = { rowModifier ->
                 Row(
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth(),
+                    modifier = rowModifier,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
@@ -222,10 +225,18 @@ fun QuizSessionScreen(
                         )
                     }
 
+                    val progressLabel = stringResource(
+                        R.string.a11y_quiz_progress,
+                        uiState.currentIndex + 1,
+                        uiState.totalCount
+                    )
                     SegmentedQuizProgressBar(
                         totalSegments = uiState.totalCount,
                         activeSegments = uiState.currentIndex + 1,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            // Decorative: the counter next to it announces the position.
+                            .clearAndSetSemantics { }
                     )
 
                     Spacer(modifier = Modifier.width(10.dp))
@@ -234,7 +245,10 @@ fun QuizSessionScreen(
                         text = "${uiState.currentIndex + 1}/${uiState.totalCount}",
                         style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
                         color = InkSecondary,
-                        modifier = Modifier.testTag("quiz_progress_counter")
+                        modifier = Modifier
+                            // Read as "Pregunta 3 de 10" instead of "3 barra 10".
+                            .semantics { contentDescription = progressLabel }
+                            .testTag("quiz_progress_counter")
                     )
 
                     IconButton(
@@ -256,6 +270,29 @@ fun QuizSessionScreen(
                     }
                 }
             }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = if (compactHeight) 2.dp else 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (compactHeight) {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 960.dp)
+                            .fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        titleRow(Modifier.weight(0.42f))
+                        progressRow(Modifier.weight(0.58f))
+                    }
+                } else {
+                    titleRow(Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                    Spacer(modifier = Modifier.height(4.dp))
+                    progressRow(Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                }
+            }
         },
         bottomBar = {
             val canSubmit = viewModel.canSubmitCurrent()
@@ -275,7 +312,8 @@ fun QuizSessionScreen(
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -300,7 +338,8 @@ fun QuizSessionScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 52.dp)
                                     .testTag("show_answer_button")
                             ) {
                                 Text(
@@ -323,7 +362,8 @@ fun QuizSessionScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 52.dp)
                                     .testTag("continue_blind_button")
                             ) {
                                 Text(
@@ -338,7 +378,8 @@ fun QuizSessionScreen(
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -352,7 +393,8 @@ fun QuizSessionScreen(
                                     border = BorderStroke(1.dp, HairlineBorderStrong),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp)
+                                        .fillMaxHeight()
+                                        .heightIn(min = 52.dp)
                                         .testTag("reveal_reviewed_answer_button")
                                 ) {
                                     Text(
@@ -375,7 +417,8 @@ fun QuizSessionScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 52.dp)
                                     .testTag("next_question_button")
                             ) {
                                 Text(
@@ -487,9 +530,7 @@ fun QuizSessionScreen(
                         }
                     }
 
-                    val flagActionLabel = stringResource(
-                        if (slotQuestion.isFlagged) R.string.action_unflag_question else R.string.action_flag_question
-                    )
+                    val flagLabel = stringResource(R.string.action_flag_question)
                     val annotatedPrompt = remember(slotQuestion.prompt) {
                         buildAnnotatedString {
                             appendInlineContent("flag", "[flag]")
@@ -543,6 +584,11 @@ fun QuizSessionScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(start = 9.dp, top = 9.dp)
+                                // Without this TalkBack reads the inline flag placeholder text.
+                                .clearAndSetSemantics {
+                                    text = AnnotatedString(slotQuestion.prompt)
+                                    heading()
+                                }
                         )
 
                         Box(
@@ -550,15 +596,15 @@ fun QuizSessionScreen(
                                 .align(Alignment.TopStart)
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = flagActionLabel,
-                                    onClick = {
+                                .toggleable(
+                                    value = slotQuestion.isFlagged,
+                                    role = Role.Checkbox,
+                                    onValueChange = {
                                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         viewModel.toggleFlagCurrent()
                                     }
                                 )
-                                .semantics { contentDescription = flagActionLabel }
+                                .semantics { contentDescription = flagLabel }
                                 .testTag("quiz_flag_button")
                         )
                     }
@@ -619,16 +665,19 @@ fun QuizSessionScreen(
                             }
                         }
 
-                        AnimatedVisibility(
-                            visible = slotEvaluation != null,
-                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
-                        ) {
-                            slotEvaluation?.let { eval ->
-                                EvaluationFeedbackBox(
-                                    evaluation = eval,
-                                    isDontKnow = slotAnswer is UserAnswer.DontKnow,
-                                    showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
-                                )
+                        // Polite live region: TalkBack announces the verdict when it appears.
+                        Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                            AnimatedVisibility(
+                                visible = slotEvaluation != null,
+                                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
+                            ) {
+                                slotEvaluation?.let { eval ->
+                                    EvaluationFeedbackBox(
+                                        evaluation = eval,
+                                        isDontKnow = slotAnswer is UserAnswer.DontKnow,
+                                        showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
+                                    )
+                                }
                             }
                         }
 
@@ -835,7 +884,8 @@ private fun DontKnowButton(
         border = BorderStroke(1.dp, HairlineBorderStrong),
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier
-            .size(52.dp)
+            .fillMaxHeight()
+            .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
             .semantics { contentDescription = description }
             .testTag("dont_know_button")
     ) {

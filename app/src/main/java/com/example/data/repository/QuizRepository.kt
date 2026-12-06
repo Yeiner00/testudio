@@ -347,7 +347,7 @@ class QuizRepository(
             type = qType,
             prompt = prompt,
             payload = parsePayloadCached(id, qType, payloadJson),
-            explanation = explanation,
+            explanation = JsonDeckImporter.cleanExplanation(explanation),
             nextReviewAt = nextReviewAt,
             intervalMinutes = intervalMinutes,
             easeFactor = easeFactor,

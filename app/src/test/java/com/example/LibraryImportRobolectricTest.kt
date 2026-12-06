@@ -57,7 +57,7 @@ class LibraryImportRobolectricTest {
             .commit()
         repository.ensurePreloadedDecksSeeded(context)
 
-        viewModel = LibraryViewModel(repository)
+        viewModel = LibraryViewModel(repository, context.resources)
         // uiState is shared WhileSubscribed, so keep a collector active like the screen does.
         collectJob = CoroutineScope(Dispatchers.Main).launch { viewModel.uiState.collect {} }
         waitUntil { !viewModel.uiState.value.isLoading }

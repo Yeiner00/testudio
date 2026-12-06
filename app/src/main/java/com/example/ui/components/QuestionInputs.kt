@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +43,12 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selectableGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -73,10 +80,21 @@ fun SingleChoiceInput(
     onSelect: (Int) -> Unit
 ) {
     val view = LocalView.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.semantics { selectableGroup() },
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         payload.options.forEachIndexed { index, option ->
             val isCorrectOption = index == payload.correctIndex
             val isChosen = index == selectedIndex
+            // Read aloud by TalkBack once the answer is revealed: colour alone carries the verdict.
+            val verdict = when {
+                !isEvaluated -> null
+                isCorrectOption && isChosen -> stringResource(R.string.a11y_option_chosen_correct)
+                isCorrectOption -> stringResource(R.string.a11y_option_correct)
+                isChosen -> stringResource(R.string.a11y_option_chosen_wrong)
+                else -> null
+            }
 
             val targetBg = when {
                 !isEvaluated && isChosen -> CobaltSoft
@@ -107,6 +125,7 @@ fun SingleChoiceInput(
 
             val canInteract = !isEvaluated && !isLocked
             Surface(
+                selected = isChosen,
                 onClick = {
                     if (canInteract) {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -121,6 +140,10 @@ fun SingleChoiceInput(
                     .fillMaxWidth()
                     .alpha(contentAlpha)
                     .minimumInteractiveComponentSize()
+                    .semantics {
+                        role = Role.RadioButton
+                        if (verdict != null) stateDescription = verdict
+                    }
                     .testTag("single_option_$index")
             ) {
                 Row(
@@ -187,7 +210,9 @@ fun TrueFalseInput(
 ) {
     val view = LocalView.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { selectableGroup() },
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val choices = listOf(
@@ -197,6 +222,13 @@ fun TrueFalseInput(
         choices.forEach { (value, label) ->
             val isCorrectChoice = value == payload.correctAnswer
             val isChosen = value == selectedAnswer
+            val verdict = when {
+                !isEvaluated -> null
+                isCorrectChoice && isChosen -> stringResource(R.string.a11y_option_chosen_correct)
+                isCorrectChoice -> stringResource(R.string.a11y_option_correct)
+                isChosen -> stringResource(R.string.a11y_option_chosen_wrong)
+                else -> null
+            }
 
             val bg by animateColorAsState(
                 targetValue = when {
@@ -223,6 +255,7 @@ fun TrueFalseInput(
 
             val canInteract = !isEvaluated && !isLocked
             Surface(
+                selected = isChosen,
                 onClick = {
                     if (canInteract) {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -235,18 +268,26 @@ fun TrueFalseInput(
                 border = BorderStroke(if (isEvaluated && (isCorrectChoice || isChosen)) 1.5.dp else 1.dp, border),
                 modifier = Modifier
                     .weight(1f)
-                    .height(104.dp)
+                    // Minimum, not fixed: the label grows with the system font size.
+                    .heightIn(min = 104.dp)
                     .alpha(if (isEvaluated && !isCorrectChoice && !isChosen) 0.5f else 1f)
+                    .semantics {
+                        role = Role.RadioButton
+                        if (verdict != null) stateDescription = verdict
+                    }
                     .testTag(if (value) "tf_true_button" else "tf_false_button")
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .heightIn(min = 104.dp)
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
                         imageVector = if (value) Icons.Rounded.Check else Icons.Rounded.Close,
-                        contentDescription = label,
+                        // The text label below already names the choice.
+                        contentDescription = null,
                         tint = when {
                             isEvaluated && isCorrectChoice -> CorrectGreen
                             isEvaluated && isChosen -> WrongRed
@@ -283,6 +324,12 @@ fun MultipleChoiceInput(
             val isMissedCorrect = isEvaluated && isCorrect && !isSelected
             val isWrongSelected = isEvaluated && isSelected && !isCorrect
             val isRightSelected = isEvaluated && isSelected && isCorrect
+            val verdict = when {
+                isRightSelected -> stringResource(R.string.a11y_option_chosen_correct)
+                isWrongSelected -> stringResource(R.string.a11y_option_chosen_wrong)
+                isMissedCorrect -> stringResource(R.string.a11y_option_missed)
+                else -> null
+            }
 
             val targetBg = when {
                 !isEvaluated && isSelected -> CobaltSoft
@@ -313,7 +360,8 @@ fun MultipleChoiceInput(
 
             val canInteract = !isEvaluated && !isLocked
             Surface(
-                onClick = {
+                checked = isSelected,
+                onCheckedChange = {
                     if (canInteract) {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onToggle(index)
@@ -327,6 +375,10 @@ fun MultipleChoiceInput(
                     .fillMaxWidth()
                     .alpha(if (isEvaluated && !isSelected && !isCorrect) 0.55f else 1f)
                     .minimumInteractiveComponentSize()
+                    .semantics {
+                        role = Role.Checkbox
+                        if (verdict != null) stateDescription = verdict
+                    }
                     .testTag("multi_option_$index")
             ) {
                 Row(
@@ -439,6 +491,14 @@ fun MatchingInput(
                     val isSelectedForPairing = canInteract && activeLeftIndex == leftIdx
                     val isCorrectMatch = isEvaluated && assignedRight == leftIdx
                     val isWrongMatch = isEvaluated && assignedRight != leftIdx
+                    val assignedText = assignedRight?.let { payload.pairs.getOrNull(it)?.right }
+                    val leftState = when {
+                        isSelectedForPairing -> stringResource(R.string.a11y_matching_selected)
+                        assignedText == null -> stringResource(R.string.a11y_matching_unpaired)
+                        isCorrectMatch -> stringResource(R.string.a11y_matching_paired_correct, assignedText)
+                        isWrongMatch -> stringResource(R.string.a11y_matching_paired_wrong, assignedText)
+                        else -> stringResource(R.string.a11y_matching_paired, assignedText)
+                    }
 
                     val bg by animateColorAsState(
                         targetValue = when {
@@ -480,6 +540,10 @@ fun MatchingInput(
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
+                            .semantics {
+                                selected = isSelectedForPairing
+                                stateDescription = leftState
+                            }
                             .testTag("match_left_$leftIdx")
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -540,6 +604,15 @@ fun MatchingInput(
                     val linkedLeftIdx = rightToLeftMap[originalRightIdx]
                     val isCorrectlyLinked = isEvaluated && linkedLeftIdx == originalRightIdx
                     val isWronglyLinked = isEvaluated && linkedLeftIdx != originalRightIdx
+                    val linkedLeftText = linkedLeftIdx?.let { idx ->
+                        payload.pairs.getOrNull(idx)?.left?.let { "${idx + 1}. $it" }
+                    }
+                    val rightState = when {
+                        linkedLeftText == null -> stringResource(R.string.a11y_matching_unpaired)
+                        isCorrectlyLinked -> stringResource(R.string.a11y_matching_paired_correct, linkedLeftText)
+                        isWronglyLinked -> stringResource(R.string.a11y_matching_paired_wrong, linkedLeftText)
+                        else -> stringResource(R.string.a11y_matching_paired, linkedLeftText)
+                    }
 
                     val bg by animateColorAsState(
                         targetValue = when {
@@ -583,6 +656,7 @@ fun MatchingInput(
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
+                            .semantics { stateDescription = rightState }
                             .testTag("match_right_$originalRightIdx")
                     ) {
                         Row(
