@@ -2,6 +2,12 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +21,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,21 +37,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.domain.UnitProgress
+import com.example.ui.components.UnitIntroText
 import com.example.ui.theme.BackgroundPaper
+import com.example.ui.theme.CorrectGreen
+import com.example.ui.theme.CorrectGreenBg
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
@@ -58,6 +80,7 @@ fun DeckDetailsScreen(
     onBack: () -> Unit
 ) {
     val details by viewModel.uiState.collectAsStateWithLifecycle()
+    var introUnit by remember { mutableStateOf<UnitProgress?>(null) }
 
     Scaffold(
         containerColor = BackgroundPaper,
@@ -141,6 +164,39 @@ fun DeckDetailsScreen(
                                 color = InkSecondary
                             )
                         }
+                    }
+                }
+
+                // Course map: units in teaching order with their progress
+                val courseMap = details.courseMap
+                if (!courseMap.isEmpty) {
+                    item(key = "course_header") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.details_course_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = InkPrimary,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        courseMap.currentPosition == null -> R.string.details_course_done
+                                        courseMap.hasIntros -> R.string.details_course_hint_intros
+                                        else -> R.string.details_course_hint
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSecondary
+                            )
+                        }
+                    }
+                    items(courseMap.units, key = { "unit_${it.position}" }) { unit ->
+                        CourseUnitRow(
+                            unit = unit,
+                            isCurrent = unit.position == courseMap.currentPosition,
+                            onOpenIntro = { introUnit = unit }
+                        )
                     }
                 }
 
@@ -251,6 +307,167 @@ fun DeckDetailsScreen(
                     }
                 }
             }
+        }
+    }
+
+    introUnit?.let { unit ->
+        AlertDialog(
+            onDismissRequest = { introUnit = null },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = unit.name.ifBlank { stringResource(R.string.details_unit_unnamed) },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary
+                )
+            },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    UnitIntroText(intro = unit.intro)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { introUnit = null }) {
+                    Text(text = stringResource(R.string.action_close), color = InkPrimary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CourseUnitRow(
+    unit: UnitProgress,
+    isCurrent: Boolean,
+    onOpenIntro: () -> Unit
+) {
+    val name = unit.name.ifBlank { stringResource(R.string.details_unit_unnamed) }
+    val hasIntro = unit.intro.isNotBlank()
+    val isComplete = unit.total > 0 && unit.learned == unit.total
+    val fraction = if (unit.total == 0) 0f else unit.learned.toFloat() / unit.total.toFloat()
+    val shape = MaterialTheme.shapes.medium
+    val readIntroLabel = stringResource(R.string.action_read_unit_intro)
+
+    val levelNames = mapOf(
+        1 to stringResource(R.string.level_name_1),
+        2 to stringResource(R.string.level_name_2),
+        3 to stringResource(R.string.level_name_3)
+    )
+    val levelParts = unit.levels.map { level ->
+        stringResource(
+            R.string.details_level_progress,
+            levelNames[level.level] ?: level.level.toString(),
+            level.learned,
+            level.total
+        )
+    }
+    val reinforcePart = if (unit.toReinforce > 0) {
+        pluralStringResource(R.plurals.details_unit_reinforce, unit.toReinforce, unit.toReinforce)
+    } else null
+    val detailLine = (levelParts + listOfNotNull(reinforcePart)).joinToString(" · ")
+
+    Surface(
+        shape = shape,
+        color = SurfaceWhite,
+        border = BorderStroke(if (isCurrent) 1.5.dp else 1.dp, if (isCurrent) InkPrimary else HairlineBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (hasIntro) {
+                    Modifier.clickable(onClickLabel = readIntroLabel, role = Role.Button, onClick = onOpenIntro)
+                } else {
+                    Modifier.semantics(mergeDescendants = true) {}
+                }
+            )
+            .testTag("course_unit_${unit.position}")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                isComplete -> CorrectGreenBg
+                                isCurrent -> InkPrimary
+                                else -> SurfaceMuted
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isComplete) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = CorrectGreen,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text(
+                            text = unit.position.toString(),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
+                            color = if (isCurrent) BackgroundPaper else InkPrimary
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = InkPrimary
+                    )
+                    if (isCurrent) {
+                        Text(
+                            text = stringResource(R.string.details_course_current),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = InkSecondary
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.details_unit_learned, unit.learned, unit.total),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
+                    color = InkSecondary
+                )
+                if (hasIntro) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                        contentDescription = null,
+                        tint = InkSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(SurfaceMuted)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .background(if (isComplete) CorrectGreen else InkPrimary)
+                )
+            }
+            Text(
+                text = detailLine,
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSecondary
+            )
         }
     }
 }

@@ -27,7 +27,7 @@
     <string name="menu_edit_deck">Editar</string>
     <string name="menu_flagged_questions">Marcadas</string>
     <string name="menu_flagged_questions_count">Marcadas (%1$d)</string>
-    <string name="menu_deck_details">Detalles</string>
+    <string name="menu_deck_details">Ruta y progreso</string>
     <string name="menu_export_json">Exportar JSON</string>
     <string name="menu_delete_deck">Eliminar</string>
     <string name="menu_move_to_group">Mover a grupo</string>
@@ -71,7 +71,7 @@
     <string name="action_delete">Eliminar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="cooldown_dialog_title">Mazo al día</string>
-    <string name="cooldown_dialog_message">Todas las preguntas activas están en tiempo de espera para no repetirse. Próximo repaso en %1$s.</string>
+    <string name="cooldown_dialog_message">Ya repasaste todo lo pendiente. Próximo repaso en %1$s. Si practicas ahora, salen primero las preguntas que más te cuestan y sus repasos programados no cambian.</string>
     <string name="action_practice_anyway">Repasar de todas formas</string>
     <string name="action_close">Cerrar</string>
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
@@ -85,7 +85,11 @@
     <string name="action_import_text">Importar JSON pegado</string>
     <string name="action_view_json_example">Ver ejemplo y copiar JSON</string>
     <string name="guide_title">Guía y plantilla JSON</string>
-    <string name="guide_intro">Usa este formato simple para crear tus propios mazos. Incluye los 4 tipos: opción única, múltiple, verdadero/falso y asocie. Opcional: añade \"group\": \"Redes\" para que el mazo entre directo a un grupo.</string>
+    <string name="guide_intro">Un mazo funciona como un curso corto. Agrupa las preguntas en unidades (\"unit\") y marca cada una con su nivel (\"level\"): 1 concepto, 2 relación, 3 aplicación. La app enseña las preguntas nuevas en ese orden y mezcla repasos de lo anterior. Opcional: \"units\" con una introducción de 2 o 3 ideas clave por unidad, que se muestra antes de empezarla. Tipos: opción única, múltiple y verdadero/falso. Opcional: \"group\": \"Redes\" para meter el mazo en un grupo.</string>
+    <string name="guide_ai_title">Crear un mazo con IA</string>
+    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. Incluyen las reglas para que la respuesta correcta no se adivine por su largo ni por su forma.</string>
+    <string name="action_copy_ai_prompt">Copiar instrucciones para IA</string>
+    <string name="ai_prompt_copied_inline">¡Instrucciones copiadas!</string>
     <string name="action_copy_template">Copiar plantilla</string>
     <string name="template_copied">Plantilla JSON copiada al portapapeles</string>
     <string name="template_copied_inline">¡Plantilla copiada!</string>
@@ -192,4 +196,40 @@
     <string name="action_hide_details">Ocultar detalles</string>
     <string name="action_repeat_quiz">Repetir</string>
     <string name="action_finish_summary">Terminar</string>
+    <!-- Retry round and unit introductions in a session -->
+    <string name="action_start_unit">Empezar</string>
+    <string name="action_start_retry">Empezar repaso</string>
+    <string name="action_start_retry_round">Repasar errores</string>
+    <string name="badge_retry">Repaso</string>
+    <string name="a11y_unit_badge">Unidad: %1$s</string>
+    <string name="quiz_unit_intro_eyebrow">Unidad nueva</string>
+    <string name="quiz_retry_eyebrow">Antes de terminar</string>
+    <string name="quiz_retry_title">Repaso de errores</string>
+    <plurals name="quiz_retry_body">
+        <item quantity="one">Responde otra vez la pregunta que fallaste. Recordarla poco después de corregirla ayuda a fijarla. No cambia tu nota.</item>
+        <item quantity="many">Responde otra vez las %d preguntas que fallaste. Recordarlas poco después de corregirlas ayuda a fijarlas. No cambia tu nota.</item>
+        <item quantity="other">Responde otra vez las %d preguntas que fallaste. Recordarlas poco después de corregirlas ayuda a fijarlas. No cambia tu nota.</item>
+    </plurals>
+    <string name="summary_retry_title">Repaso de errores</string>
+    <string name="summary_retry_result">Acertaste %1$d de %2$d en el segundo intento. Igual vuelven en próximas sesiones para afianzarlas.</string>
+    <string name="summary_recovered_badge">Acertada en el repaso</string>
+
+    <!-- Course map -->
+    <string name="details_course_title">Ruta del curso</string>
+    <string name="details_course_hint">Las preguntas nuevas llegan en este orden, con repasos de lo anterior.</string>
+    <string name="details_course_hint_intros">Las preguntas nuevas llegan en este orden, con repasos de lo anterior. Toca una unidad para leer su introducción.</string>
+    <string name="details_course_done">Ya viste todo el curso. Ahora las sesiones repasan lo aprendido y refuerzan lo fallado.</string>
+    <string name="details_course_current">Aquí vas</string>
+    <string name="details_unit_learned">%1$d/%2$d aprendidas</string>
+    <plurals name="details_unit_reinforce">
+        <item quantity="one">%d por reforzar</item>
+        <item quantity="many">%d por reforzar</item>
+        <item quantity="other">%d por reforzar</item>
+    </plurals>
+    <string name="details_unit_unnamed">Sin unidad</string>
+    <string name="details_level_progress">%1$s %2$d/%3$d</string>
+    <string name="level_name_1">Concepto</string>
+    <string name="level_name_2">Relación</string>
+    <string name="level_name_3">Aplicación</string>
+    <string name="action_read_unit_intro">Leer introducción</string>
 </resources>

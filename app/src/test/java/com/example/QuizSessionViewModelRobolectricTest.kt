@@ -14,6 +14,7 @@ import com.example.ui.screens.AvailabilityFilter
 import com.example.ui.screens.DeckPrepViewModel
 import com.example.ui.screens.FlaggedQuestionsViewModel
 import com.example.ui.screens.QuizSessionViewModel
+import com.example.ui.screens.SessionInterstitial
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,6 +98,9 @@ class QuizSessionViewModelRobolectricTest {
         )
 
         waitUntil { !viewModel.uiState.value.isLoading }
+        // Choice options get a display order that is a permutation of their original indices.
+        assertEquals(setOf(0, 1, 2, 3), viewModel.uiState.value.optionOrderBySlot[0]!!.toSet())
+        assertNull(viewModel.uiState.value.optionOrderBySlot[1])
         assertFalse(viewModel.uiState.value.canGoPrevious)
         assertFalse(viewModel.uiState.value.canGoForward)
         assertEquals(0, viewModel.uiState.value.currentIndex)
@@ -356,5 +360,141 @@ class QuizSessionViewModelRobolectricTest {
         val details = repository.observeDeckDetails(deckId).first()
 
         assertEquals(listOf(failing), details.mostFailedQuestions.map { it.id })
+    }
+
+    @Test
+    fun missedQuestionsComeBackOnceAtTheEndWithoutChangingGradeOrSchedule() {
+        val viewModel = QuizSessionViewModel(deckId, questionIds, repository)
+        waitUntil { !viewModel.uiState.value.isLoading }
+
+        // Q1 wrong (correct option is 1), with feedback.
+        viewModel.selectSingleChoice(0)
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        assertFalse(viewModel.uiState.value.nextStartsRetryRound)
+        viewModel.nextQuestion()
+
+        // Q2 right (the statement is false).
+        viewModel.selectTrueFalse(false)
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        assertTrue(viewModel.uiState.value.nextStartsRetryRound)
+        viewModel.nextQuestion()
+
+        val retryStart = viewModel.uiState.value
+        assertFalse(retryStart.isCompleted)
+        assertEquals(2, retryStart.currentIndex)
+        assertEquals(3, retryStart.totalCount)
+        assertEquals(questionIds[0], retryStart.currentQuestion!!.id)
+        assertEquals(SessionInterstitial.RetryRound(1), retryStart.activeInterstitial)
+
+        // Nothing can be answered while the interstitial is shown.
+        viewModel.selectSingleChoice(1)
+        assertNull(viewModel.uiState.value.currentAnswer)
+        assertFalse(viewModel.canSubmitCurrent())
+        viewModel.dismissInterstitial()
+        assertNull(viewModel.uiState.value.activeInterstitial)
+        assertEquals(setOf(0, 1, 2, 3), viewModel.uiState.value.optionOrderBySlot[2]!!.toSet())
+
+        viewModel.selectSingleChoice(1)
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        val afterRetry = viewModel.uiState.value
+        assertTrue(afterRetry.currentEvaluation!!.isCorrect)
+        assertTrue(afterRetry.isRetrySlot)
+        // The grade counts first attempts only.
+        assertEquals(1, afterRetry.correctCount)
+        assertEquals(1, afterRetry.wrongCount)
+        assertEquals(50, afterRetry.accuracyPercent)
+        assertEquals(1, afterRetry.missedRecords.size)
+        assertEquals(setOf(questionIds[0]), afterRetry.recoveredQuestionIds)
+        assertFalse(afterRetry.nextStartsRetryRound)
+
+        // Going back to the first attempt shows that answer, not the retry.
+        viewModel.previousQuestion()
+        viewModel.previousQuestion()
+        assertEquals(0, viewModel.uiState.value.currentIndex)
+        assertEquals(UserAnswer.SingleChoice(0), viewModel.uiState.value.currentAnswer)
+        viewModel.forwardQuestion()
+        viewModel.forwardQuestion()
+        assertEquals(UserAnswer.SingleChoice(1), viewModel.uiState.value.currentAnswer)
+        viewModel.nextQuestion()
+        assertTrue(viewModel.uiState.value.isCompleted)
+
+        // The session is saved once, when the first pass ends, with first-attempt results.
+        waitUntil { runBlocking { database.studySessionDao().observeSessionsForDeck(deckId).first() }.isNotEmpty() }
+        shadowOf(Looper.getMainLooper()).idle()
+        val sessions = runBlocking { database.studySessionDao().observeSessionsForDeck(deckId).first() }
+        assertEquals(1, sessions.size)
+        assertEquals(2, sessions.single().totalQuestions)
+        assertEquals(1, sessions.single().correctCount)
+
+        // The retry did not record a second attempt: the miss keeps its short wait.
+        val q1 = runBlocking { database.questionDao().getQuestionById(questionIds[0])!! }
+        assertEquals(1, q1.totalAttempts)
+        assertEquals(false, q1.lastResultCorrect)
+    }
+
+    @Test
+    fun continuingBlindOnTheLastQuestionStartsTheRetryRoundOnlyAfterAMiss() {
+        val allRight = QuizSessionViewModel(deckId, questionIds, repository)
+        waitUntil { !allRight.uiState.value.isLoading }
+        allRight.selectSingleChoice(1)
+        allRight.continueWithoutFeedback()
+        waitUntil { allRight.uiState.value.currentIndex == 1 }
+        allRight.selectTrueFalse(false)
+        allRight.continueWithoutFeedback()
+        waitUntil { allRight.uiState.value.isCompleted }
+        assertFalse(allRight.uiState.value.hasRetryRound)
+
+        val oneMiss = QuizSessionViewModel(deckId, questionIds, repository)
+        waitUntil { !oneMiss.uiState.value.isLoading }
+        oneMiss.selectSingleChoice(1)
+        oneMiss.continueWithoutFeedback()
+        waitUntil { oneMiss.uiState.value.currentIndex == 1 }
+        oneMiss.selectTrueFalse(true)
+        oneMiss.continueWithoutFeedback()
+        waitUntil { oneMiss.uiState.value.currentIndex == 2 }
+        val state = oneMiss.uiState.value
+        assertFalse(state.isCompleted)
+        assertEquals(questionIds[1], state.currentQuestion!!.id)
+        assertEquals(SessionInterstitial.RetryRound(1), state.activeInterstitial)
+        assertNull(state.currentAnswer)
+    }
+
+    @Test
+    fun newUnitsShowTheirIntroductionOnceBeforeTheirFirstQuestion() {
+        val unitDeckId = runBlocking {
+            repository.importDeckFromJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow().first
+        }
+        val ids = runBlocking { database.questionDao().getQuestionsForDeck(unitDeckId).map { it.id } }
+        // Sample deck: three "Organelos" questions, then one "Material genético".
+        val viewModel = QuizSessionViewModel(unitDeckId, ids, repository)
+        waitUntil { !viewModel.uiState.value.isLoading }
+
+        val first = viewModel.uiState.value
+        assertEquals(setOf(0, 3), first.interstitialBySlot.keys)
+        val intro = first.activeInterstitial as SessionInterstitial.UnitIntro
+        assertEquals("Organelos", intro.unit)
+        assertTrue(intro.intro.contains("mitocondria"))
+        assertFalse(viewModel.canSubmitCurrent())
+
+        viewModel.dismissInterstitial()
+        assertNull(viewModel.uiState.value.activeInterstitial)
+        viewModel.selectSingleChoice(1)
+        assertTrue(viewModel.canSubmitCurrent())
+
+        // Once a unit has an answered question it is no longer new: only the other intro is left.
+        runBlocking { repository.recordAnswer(ids[0], isCorrect = true) }
+        val later = QuizSessionViewModel(unitDeckId, ids, repository)
+        waitUntil { !later.uiState.value.isLoading }
+        assertEquals(setOf(3), later.uiState.value.interstitialBySlot.keys)
+        assertNull(later.uiState.value.activeInterstitial)
+
+        // The course map lists both units with their intros, starting at the current one.
+        val details = runBlocking { repository.observeDeckDetails(unitDeckId).first() }
+        assertEquals(listOf("Organelos", "Material genético"), details.courseMap.units.map { it.name })
+        assertTrue(details.courseMap.units.all { it.intro.isNotBlank() })
+        assertEquals(1, details.courseMap.currentPosition)
     }
 }

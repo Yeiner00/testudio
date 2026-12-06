@@ -6,7 +6,9 @@ import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
 import com.example.data.model.UserAnswer
+import com.example.domain.CourseMap
 import com.example.domain.DeckSearchEngine
+import com.example.domain.DeckUnit
 import com.example.domain.JsonDeckImporter
 import com.example.domain.QuizEvaluator
 import com.example.domain.SpacedRepetitionEngine
@@ -18,22 +20,39 @@ import org.junit.Test
 class NoctisCoreUnitTest {
 
     @Test
-    fun bothPreloadedDecksParseAllFourQuestionTypes() {
+    fun bothPreloadedDecksAreShortCoursesWithoutMatching() {
         val deck1 = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
         assertEquals("Biología Celular", deck1.title)
-        assertEquals(4, deck1.questions.size)
-        assertEquals(QuestionType.SINGLE_CHOICE, deck1.questions[0].type)
-        assertEquals(QuestionType.TRUE_FALSE, deck1.questions[1].type)
-        assertEquals(QuestionType.MULTIPLE_CHOICE, deck1.questions[2].type)
-        assertEquals(QuestionType.MATCHING, deck1.questions[3].type)
+        assertEquals(
+            listOf(QuestionType.SINGLE_CHOICE, QuestionType.TRUE_FALSE, QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE),
+            deck1.questions.map { it.type }
+        )
+        assertEquals(listOf("Organelos", "Organelos", "Organelos", "Material genético"), deck1.questions.map { it.unit })
+        assertEquals(listOf(1, 2, 3, 2), deck1.questions.map { it.level })
 
         val deck2 = JsonDeckImporter.parseDeck(JsonDeckImporter.SECOND_PRELOADED_DECK_JSON).getOrThrow()
         assertEquals("Fundamentos de Programación", deck2.title)
         assertEquals(4, deck2.questions.size)
-        assertEquals(QuestionType.SINGLE_CHOICE, deck2.questions[0].type)
-        assertEquals(QuestionType.TRUE_FALSE, deck2.questions[1].type)
-        assertEquals(QuestionType.MULTIPLE_CHOICE, deck2.questions[2].type)
-        assertEquals(QuestionType.MATCHING, deck2.questions[3].type)
+        assertTrue(deck2.questions.all { it.unit.isNotBlank() })
+
+        val allQuestions = deck1.questions + deck2.questions
+        assertFalse(allQuestions.any { it.type == QuestionType.MATCHING })
+    }
+
+    @Test
+    fun importReadsUnitAndLevelWithDefaultsAndNames() {
+        val json = """{"title": "X", "questions": [
+            {"type": "true_false", "prompt": "a", "correctAnswer": true},
+            {"type": "true_false", "unidad": "Bases", "nivel": "aplicación", "prompt": "b", "correctAnswer": true},
+            {"type": "true_false", "unit": "Bases", "level": 2, "prompt": "c", "correctAnswer": false}
+        ]}"""
+        val parsed = JsonDeckImporter.parseDeck(json).getOrThrow()
+        assertEquals(listOf("", "Bases", "Bases"), parsed.questions.map { it.unit })
+        assertEquals(listOf(1, 3, 2), parsed.questions.map { it.level })
+
+        val badLevel = """{"title": "X", "questions": [{"type": "true_false", "level": 7, "prompt": "a", "correctAnswer": true}]}"""
+        val message = JsonDeckImporter.parseDeck(badLevel).exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains("\"level\""))
     }
 
     @Test
@@ -113,6 +132,32 @@ class NoctisCoreUnitTest {
     }
 
     @Test
+    fun earlyCorrectReviewKeepsTheSchedule() {
+        val now = 1_700_000_000_000L
+        val learned = QuestionEntity(
+            id = 1L, deckId = 1L, type = "true_false", prompt = "Q", payloadJson = "{}", explanation = "E",
+            nextReviewAt = now + 5L * 24L * 60L * 60_000L, intervalMinutes = 7L * 24L * 60L,
+            easeFactor = 2.5f, repetitions = 3, totalAttempts = 3, lastResultCorrect = true
+        )
+        val early = SpacedRepetitionEngine.scheduleNext(learned, isCorrect = true, nowMillis = now)
+        assertEquals(learned.nextReviewAt, early.nextReviewAt)
+        assertEquals(learned.intervalMinutes, early.intervalMinutes)
+        assertEquals(learned.repetitions, early.repetitions)
+        assertEquals(learned.easeFactor, early.easeFactor)
+        assertEquals(4, early.totalAttempts)
+
+        // A miss is real information even when early: it still counts as a lapse.
+        val earlyMiss = SpacedRepetitionEngine.scheduleNext(learned, isCorrect = false, nowMillis = now)
+        assertEquals(0, earlyMiss.repetitions)
+        assertEquals(1, earlyMiss.lapses)
+
+        // On time, a correct answer stretches the interval as usual.
+        val onTime = SpacedRepetitionEngine.scheduleNext(learned, isCorrect = true, nowMillis = learned.nextReviewAt)
+        assertTrue(onTime.intervalMinutes > learned.intervalMinutes)
+        assertEquals(4, onTime.repetitions)
+    }
+
+    @Test
     fun mostFailedRankingRespectsThresholdTieBreakersAndLimit() {
         fun q(id: Long, wrong: Int, total: Int, lastWrongAt: Long?): StudyQuestion = StudyQuestion(
             id = id,
@@ -148,58 +193,112 @@ class NoctisCoreUnitTest {
         assertEquals(listOf(6L, 4L, 7L, 3L, 5L), ranked.map { it.id })
     }
 
+    private val selectionNow = 1_700_000_000_000L
+
+    private fun newQ(id: Long, unit: String = "", level: Int = 1) = QuestionEntity(
+        id = id, deckId = 1L, type = "true_false", prompt = "Q$id", payloadJson = "{}", explanation = "E",
+        nextReviewAt = 0L, unit = unit, level = level
+    )
+
+    private fun failedQ(id: Long, due: Boolean = true, wrongAt: Long = id) = QuestionEntity(
+        id = id, deckId = 1L, type = "true_false", prompt = "Q$id", payloadJson = "{}", explanation = "E",
+        nextReviewAt = if (due) selectionNow - 1_000L else selectionNow + 60_000L,
+        totalAttempts = 1, lastResultCorrect = false, lapses = 1, repetitions = 0, wrongCount = 1, lastWrongAt = wrongAt
+    )
+
+    private fun learnedQ(id: Long, due: Boolean, ease: Float = 2.5f) = QuestionEntity(
+        id = id, deckId = 1L, type = "true_false", prompt = "Q$id", payloadJson = "{}", explanation = "E",
+        nextReviewAt = if (due) selectionNow - 1_000L else selectionNow + 86_400_000L,
+        totalAttempts = 2, lastResultCorrect = true, repetitions = 2, easeFactor = ease
+    )
+
+    private fun select(candidates: List<QuestionEntity>, limit: Int = 10) =
+        SpacedRepetitionEngine.selectSmartQuestionsForQuiz(candidates, limit, selectionNow, kotlin.random.Random(7))
+
     @Test
-    fun smartQuizSelectionPrioritizesFailedThenUnseenAndRespectsLimit() {
-        fun entity(
-            id: Long,
-            attempts: Int,
-            lastCorrect: Boolean?,
-            lapses: Int = 0,
-            reps: Int = 0
-        ) = QuestionEntity(
-            id = id,
-            deckId = 1L,
-            type = "true_false",
-            prompt = "Q$id",
-            payloadJson = "{}",
-            explanation = "E",
-            nextReviewAt = 0L,
-            totalAttempts = attempts,
-            lastResultCorrect = lastCorrect,
-            lapses = lapses,
-            repetitions = reps
-        )
+    fun sessionMixesNewReinforcementAndReviewWithCaps() {
+        val news = (1L..20L).map { newQ(it) }
+        val failed = (101L..110L).map { failedQ(it) }
+        val reviews = (201L..203L).map { learnedQ(it, due = true) }
 
-        val candidates = listOf(
-            entity(1L, attempts = 3, lastCorrect = true, reps = 2),   // review tier
-            entity(2L, attempts = 0, lastCorrect = null),             // unseen tier
-            entity(3L, attempts = 2, lastCorrect = false, lapses = 1),// failed tier
-            entity(4L, attempts = 0, lastCorrect = null),             // unseen tier
-            entity(5L, attempts = 4, lastCorrect = true, reps = 1)    // review tier
-        )
-
-        val picked3 = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(candidates, limit = 3)
-        assertEquals(3, picked3.size)
-        // First item must be the failed question (id=3)
-        assertEquals(3L, picked3.first().id)
-        // Next two items must be the unseen questions (id=2 and id=4)
-        assertEquals(setOf(2L, 4L), picked3.drop(1).map { it.id }.toSet())
+        val picked = select(news + failed + reviews)
+        assertEquals(10, picked.size)
+        assertEquals(4, picked.count { it.id in 1L..20L })
+        assertEquals(3, picked.count { it.id in 101L..110L })
+        assertEquals(3, picked.count { it.id in 201L..203L })
+        // Oldest failures come back first.
+        assertEquals(setOf(101L, 102L, 103L), picked.filter { it.id in 101L..110L }.map { it.id }.toSet())
+        assertEquals(picked.size, picked.map { it.id }.toSet().size)
     }
 
     @Test
-    fun smartQuizSelectionFillsFullDeckSizeWhenActiveCountWithinLimit() {
-        val now = 1_700_000_000_000L
-        val fourQuestions = listOf(
-            QuestionEntity(1L, 1L, "true_false", "Q1", "{}", "E", nextReviewAt = now + 60_000L, totalAttempts = 1, lastResultCorrect = true, repetitions = 1),
-            QuestionEntity(2L, 1L, "true_false", "Q2", "{}", "E", nextReviewAt = now + 60_000L, totalAttempts = 1, lastResultCorrect = true, repetitions = 1),
-            QuestionEntity(3L, 1L, "true_false", "Q3", "{}", "E", nextReviewAt = now - 1_000L, totalAttempts = 1, lastResultCorrect = false, lapses = 1, repetitions = 0),
-            QuestionEntity(4L, 1L, "true_false", "Q4", "{}", "E", nextReviewAt = 0L, totalAttempts = 0)
+    fun tenFailedDoNotRetakeTheWholeSession() {
+        val news = (1L..70L).map { newQ(it) }
+        val failed = (101L..110L).map { failedQ(it) }
+
+        val picked = select(news + failed)
+        assertEquals(10, picked.size)
+        assertEquals(3, picked.count { it.id >= 101L })
+        assertEquals(7, picked.count { it.id <= 70L })
+    }
+
+    @Test
+    fun newQuestionsFollowCourseOrder() {
+        // File order (id): unit B appears first, so it is taught first; inside it, level 1 → 3.
+        val candidates = listOf(
+            newQ(1L, unit = "B", level = 3),
+            newQ(2L, unit = "B", level = 1),
+            newQ(3L, unit = "A", level = 1),
+            newQ(4L, unit = "B", level = 2),
+            newQ(5L, unit = "A", level = 2)
         )
-        val selected = SpacedRepetitionEngine.selectSmartQuestionsForQuiz(fourQuestions, limit = 10, nowMillis = now)
-        assertEquals(4, selected.size)
-        assertEquals(3L, selected[0].id)
-        assertEquals(4L, selected[1].id)
-        assertEquals(setOf(1L, 2L), selected.drop(2).map { it.id }.toSet())
+        val picked = select(candidates, limit = 4)
+        assertEquals(listOf(2L, 4L, 1L, 3L), picked.map { it.id })
+    }
+
+    @Test
+    fun backlogSlowsDownNewQuestions() {
+        val news = (1L..30L).map { newQ(it) }
+        val failed = (101L..125L).map { failedQ(it) }
+
+        val picked = select(news + failed)
+        assertEquals(10, picked.size)
+        assertEquals(2, picked.count { it.id <= 30L })
+        assertEquals(8, picked.count { it.id >= 101L })
+    }
+
+    @Test
+    fun afterTheWholeDeckReinforcementIsHalfAndEarlyPracticeTakesTheWeakest() {
+        val failed = (101L..110L).map { failedQ(it) }
+        val strong = (201L..240L).map { learnedQ(it, due = false, ease = 2.8f) }
+        val weak = (301L..303L).map { learnedQ(it, due = false, ease = 1.5f) }
+
+        val picked = select(failed + strong + weak)
+        assertEquals(10, picked.size)
+        assertEquals(5, picked.count { it.id in 101L..110L })
+        assertTrue(picked.map { it.id }.containsAll(listOf(301L, 302L, 303L)))
+    }
+
+    @Test
+    fun practiceWithNothingDuePrefersLearnedOverJustFailed() {
+        val waitingFailed = (101L..110L).map { failedQ(it, due = false) }
+        val learned = (201L..230L).map { learnedQ(it, due = false) }
+
+        val picked = select(waitingFailed + learned)
+        assertEquals(10, picked.size)
+        assertTrue(picked.all { it.id >= 201L })
+    }
+
+    @Test
+    fun smallDeckIsFullyUsedWhenLimitIsLarger() {
+        val candidates = listOf(
+            learnedQ(1L, due = false),
+            learnedQ(2L, due = false),
+            failedQ(3L),
+            newQ(4L)
+        )
+        val picked = select(candidates, limit = 10)
+        assertEquals(setOf(1L, 2L, 3L, 4L), picked.map { it.id }.toSet())
     }
 
     @Test
@@ -219,7 +318,9 @@ class NoctisCoreUnitTest {
                 repetitions = 0,
                 lapses = 0,
                 lastReviewedAt = null,
-                lastResultCorrect = null
+                lastResultCorrect = null,
+                unit = pq.unit,
+                level = pq.level
             )
         }
         val exportedJson = JsonDeckImporter.exportDeckToJson(
@@ -235,6 +336,8 @@ class NoctisCoreUnitTest {
             assertEquals(original.type, reimported.questions[idx].type)
             assertEquals(original.prompt, reimported.questions[idx].prompt)
             assertEquals(original.explanation, reimported.questions[idx].explanation)
+            assertEquals(original.unit, reimported.questions[idx].unit)
+            assertEquals(original.level, reimported.questions[idx].level)
             assertEquals(
                 JsonDeckImporter.deserializePayload(original.type, original.payloadJson),
                 JsonDeckImporter.deserializePayload(reimported.questions[idx].type, reimported.questions[idx].payloadJson)
@@ -323,5 +426,96 @@ class NoctisCoreUnitTest {
         val message = JsonDeckImporter.parseDeck(missingAnswer).exceptionOrNull()?.message.orEmpty()
         assertTrue(message, message.contains("Pregunta #1"))
         assertTrue(message, message.contains("¿Capital de Francia?"))
+    }
+
+    @Test
+    fun unitIntrosAreReadAsTextOrListAndSkipEmptyOnes() {
+        val json = """
+            {"title": "X",
+             "units": [
+               {"name": "Uno", "intro": ["Idea A", " ", "Idea B"]},
+               {"nombre": "Dos", "intro": "Solo una idea"},
+               {"name": "Tres"},
+               {"name": "Uno", "intro": "Repetida"}
+             ],
+             "questions": [
+               {"type": "true_false", "unit": "Uno", "prompt": "p1", "correctAnswer": true},
+               {"type": "true_false", "unit": "Dos", "prompt": "p2", "correctAnswer": false}
+             ]}
+        """.trimIndent()
+        val parsed = JsonDeckImporter.parseDeck(json).getOrThrow()
+        assertEquals(listOf(DeckUnit("Uno", "Idea A\nIdea B"), DeckUnit("Dos", "Solo una idea")), parsed.units)
+
+        val notAList = """{"title": "X", "units": "Uno", "questions": [{"type": "true_false", "prompt": "p", "correctAnswer": true}]}"""
+        val message = JsonDeckImporter.parseDeck(notAList).exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains("\"units\""))
+    }
+
+    @Test
+    fun unitIntrosSurviveStorageAndExport() {
+        val units = listOf(DeckUnit("Organelos", "Idea 1\nIdea 2"), DeckUnit("Material genético", "Una sola"))
+        assertEquals(units, JsonDeckImporter.deserializeUnits(JsonDeckImporter.serializeUnits(units)))
+        assertEquals("", JsonDeckImporter.serializeUnits(emptyList()))
+        assertTrue(JsonDeckImporter.deserializeUnits("").isEmpty())
+        assertTrue(JsonDeckImporter.deserializeUnits("no es json").isEmpty())
+
+        val sample = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        assertEquals(listOf("Organelos", "Material genético"), sample.units.map { it.name })
+        val questions = sample.questions.mapIndexed { index, q ->
+            StudyQuestion(
+                id = index + 1L, deckId = 1L, type = q.type, prompt = q.prompt,
+                payload = JsonDeckImporter.deserializePayload(q.type, q.payloadJson),
+                explanation = q.explanation, nextReviewAt = 0L, intervalMinutes = 0L, easeFactor = 2.5f,
+                repetitions = 0, lapses = 0, lastReviewedAt = null, lastResultCorrect = null,
+                unit = q.unit, level = q.level
+            )
+        }
+        val exported = JsonDeckImporter.exportDeckToJson(sample.title, sample.description, questions, units = sample.units)
+        assertEquals(sample.units, JsonDeckImporter.parseDeck(exported).getOrThrow().units)
+    }
+
+    @Test
+    fun courseMapFollowsTeachingOrderAndCountsProgress() {
+        val now = 1_000_000L
+        fun q(id: Long, unit: String, level: Int, attempts: Int = 0, lastCorrect: Boolean? = null, included: Boolean = true) =
+            QuestionEntity(
+                id = id, deckId = 1L, type = "true_false", prompt = "Q$id", payloadJson = "{}", explanation = "E",
+                nextReviewAt = now, unit = unit, level = level, totalAttempts = attempts,
+                lastResultCorrect = lastCorrect, repetitions = if (lastCorrect == true) 1 else 0,
+                lapses = if (lastCorrect == false) 1 else 0, isIncluded = included
+            )
+        val questions = listOf(
+            q(5, "Redes", 2),
+            q(1, "Bases", 1, attempts = 1, lastCorrect = true),
+            q(2, "Bases", 2, attempts = 2, lastCorrect = false),
+            q(3, "Bases", 3, attempts = 1, lastCorrect = true),
+            q(4, "Redes", 1, attempts = 1, lastCorrect = true),
+            q(6, "Excluida", 1, included = false)
+        )
+        val map = CourseMap.build(questions, listOf(DeckUnit("Redes", "Intro de redes")))
+
+        assertEquals(listOf("Bases", "Redes"), map.units.map { it.name })
+        val bases = map.units[0]
+        assertEquals(3, bases.total)
+        assertEquals(3, bases.seen)
+        assertEquals(2, bases.learned)
+        assertEquals(1, bases.toReinforce)
+        assertEquals(listOf(1, 2, 3), bases.levels.map { it.level })
+        assertEquals(listOf(1, 0, 1), bases.levels.map { it.learned })
+        assertEquals("", bases.intro)
+
+        val redes = map.units[1]
+        assertEquals(2, redes.total)
+        assertEquals(1, redes.seen)
+        assertEquals("Intro de redes", redes.intro)
+        // New questions come next from "Redes", the first unit not fully seen.
+        assertEquals(2, map.currentPosition)
+        assertTrue(map.hasIntros)
+
+        val allSeen = CourseMap.build(questions.filter { it.id != 5L }, emptyList())
+        assertEquals(null, allSeen.currentPosition)
+
+        val noUnits = CourseMap.build(listOf(q(1, "", 1)), emptyList())
+        assertTrue(noUnits.isEmpty)
     }
 }

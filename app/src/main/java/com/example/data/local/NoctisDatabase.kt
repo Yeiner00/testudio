@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuestionEntity::class,
         StudySessionEntity::class
     ],
-    version = 5,
+    version = 7,
     exportSchema = false
 )
 abstract class NoctisDatabase : RoomDatabase() {
@@ -53,6 +53,19 @@ abstract class NoctisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE questions ADD COLUMN level INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE decks ADD COLUMN unitIntrosJson TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): NoctisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -60,7 +73,9 @@ abstract class NoctisDatabase : RoomDatabase() {
                     NoctisDatabase::class.java,
                     "noctis_quiz.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+                    )
                     .build()
                     .also { INSTANCE = it }
             }

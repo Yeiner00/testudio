@@ -79,6 +79,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -105,6 +106,7 @@ import com.example.ui.components.MatchingInput
 import com.example.ui.components.MultipleChoiceInput
 import com.example.ui.components.SingleChoiceInput
 import com.example.ui.components.TrueFalseInput
+import com.example.ui.components.UnitIntroText
 import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.HairlineBorder
@@ -297,6 +299,7 @@ fun QuizSessionScreen(
         bottomBar = {
             val canSubmit = viewModel.canSubmitCurrent()
             val showEvaluatedOrReviewBar = evaluation != null || uiState.isReviewingAnswered
+            val interstitial = uiState.activeInterstitial
             Surface(
                 color = SurfaceWhite,
                 border = BorderStroke(1.dp, HairlineBorder)
@@ -308,7 +311,35 @@ fun QuizSessionScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!showEvaluatedOrReviewBar) {
+                    if (interstitial != null) {
+                        Button(
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                viewModel.dismissInterstitial()
+                            },
+                            shapes = quizButtonShapes(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = InkPrimary,
+                                contentColor = BackgroundPaper
+                            ),
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("start_interstitial_button")
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (interstitial is SessionInterstitial.RetryRound) {
+                                        R.string.action_start_retry
+                                    } else {
+                                        R.string.action_start_unit
+                                    }
+                                ),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    } else if (!showEvaluatedOrReviewBar) {
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
@@ -423,7 +454,11 @@ fun QuizSessionScreen(
                             ) {
                                 Text(
                                     text = stringResource(
-                                        if (isLast) R.string.action_finish_quiz else R.string.action_next_question
+                                        when {
+                                            uiState.nextStartsRetryRound -> R.string.action_start_retry_round
+                                            isLast -> R.string.action_finish_quiz
+                                            else -> R.string.action_next_question
+                                        }
                                     ),
                                     style = MaterialTheme.typography.labelLarge
                                 )
@@ -440,248 +475,298 @@ fun QuizSessionScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
-            val motion = MaterialTheme.motionScheme
-            AnimatedContent(
-                targetState = uiState.currentIndex to question.id,
-                transitionSpec = {
-                    val goingForward = targetState.first >= initialState.first
-                    val inOffset: (Int) -> Int = { width -> if (goingForward) width / 12 else -width / 12 }
-                    val outOffset: (Int) -> Int = { width -> if (goingForward) -width / 12 else width / 12 }
-                    (slideInHorizontally(motion.defaultSpatialSpec(), inOffset) +
-                        fadeIn(motion.defaultEffectsSpec()))
-                        .togetherWith(
-                            slideOutHorizontally(motion.fastSpatialSpec(), outOffset) +
-                                fadeOut(motion.fastEffectsSpec())
-                        )
-                },
-                label = "question_card_transition",
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxSize()
-            ) { (_, targetQuestionId) ->
-                val isActiveSlot = targetQuestionId == question.id
-                val slotQuestion = if (isActiveSlot) {
-                    question
-                } else {
-                    remember(targetQuestionId, uiState.questions) {
-                        uiState.questions.firstOrNull { it.id == targetQuestionId }
-                    } ?: return@AnimatedContent
-                }
-                val slotRecord = uiState.records.lastOrNull { it.question.id == targetQuestionId }
-                val slotAnswer = if (isActiveSlot) uiState.currentAnswer else slotRecord?.userAnswer
-                val slotEvaluation = if (isActiveSlot) {
-                    evaluation
-                } else {
-                    slotRecord?.takeIf { it.revealed }?.evaluation
-                }
-                val slotLocked = if (isActiveSlot) {
-                    uiState.isReviewingAnswered || evaluation != null
-                } else {
-                    slotRecord != null
-                }
-
-                Column(
+            val interstitial = uiState.activeInterstitial
+            if (interstitial != null) {
+                SessionInterstitialContent(
+                    interstitial = interstitial,
                     modifier = Modifier
+                        .widthIn(max = 640.dp)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = 12.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val typeBadgeText = if (slotQuestion.payload is QuestionPayload.MultipleChoice) {
-                            stringResource(
-                                R.string.type_multiple_with_count,
-                                slotQuestion.payload.correctIndices.size
+                )
+            } else {
+                val motion = MaterialTheme.motionScheme
+                AnimatedContent(
+                    targetState = uiState.currentIndex to question.id,
+                    transitionSpec = {
+                        val goingForward = targetState.first >= initialState.first
+                        val inOffset: (Int) -> Int = { width -> if (goingForward) width / 12 else -width / 12 }
+                        val outOffset: (Int) -> Int = { width -> if (goingForward) -width / 12 else width / 12 }
+                        (slideInHorizontally(motion.defaultSpatialSpec(), inOffset) +
+                            fadeIn(motion.defaultEffectsSpec()))
+                            .togetherWith(
+                                slideOutHorizontally(motion.fastSpatialSpec(), outOffset) +
+                                    fadeOut(motion.fastEffectsSpec())
                             )
-                        } else {
-                            stringResource(slotQuestion.type.labelRes)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = SurfaceMuted
-                        ) {
-                            Text(
-                                text = typeBadgeText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = InkSecondary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
+                    },
+                    label = "question_card_transition",
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxSize()
+                ) { (targetSlot, _) ->
+                    val isActiveSlot = targetSlot == uiState.currentIndex
+                    val slotQuestion = if (isActiveSlot) {
+                        question
+                    } else {
+                        uiState.questions.getOrNull(targetSlot) ?: return@AnimatedContent
+                    }
+                    val slotRecord = uiState.recordForSlot(targetSlot)
+                    val slotAnswer = if (isActiveSlot) uiState.currentAnswer else slotRecord?.userAnswer
+                    val slotEvaluation = if (isActiveSlot) {
+                        evaluation
+                    } else {
+                        slotRecord?.takeIf { it.revealed }?.evaluation
+                    }
+                    val slotLocked = if (isActiveSlot) {
+                        uiState.isReviewingAnswered || evaluation != null
+                    } else {
+                        slotRecord != null
+                    }
 
-                        if (slotLocked && slotEvaluation == null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 12.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val typeBadgeText = if (slotQuestion.payload is QuestionPayload.MultipleChoice) {
+                                stringResource(
+                                    R.string.type_multiple_with_count,
+                                    slotQuestion.payload.correctIndices.size
+                                )
+                            } else {
+                                stringResource(slotQuestion.type.labelRes)
+                            }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = SurfaceMuted,
-                                border = BorderStroke(1.dp, HairlineBorder)
+                                color = SurfaceMuted
                             ) {
                                 Text(
-                                    text = stringResource(R.string.badge_review_readonly),
+                                    text = typeBadgeText,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = InkSecondary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
-                        }
-                    }
 
-                    val flagLabel = stringResource(R.string.action_flag_question)
-                    val annotatedPrompt = remember(slotQuestion.prompt) {
-                        buildAnnotatedString {
-                            appendInlineContent("flag", "[flag]")
-                            append(slotQuestion.prompt)
-                        }
-                    }
-                    val inlineFlagContent = mapOf(
-                        "flag" to InlineTextContent(
-                            Placeholder(
-                                width = 40.sp,
-                                height = 28.sp,
-                                placeholderVerticalAlign = PlaceholderVerticalAlign.Center
-                            )
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
+                            val unitName = slotQuestion.unit.trim()
+                            if (unitName.isNotEmpty()) {
+                                val unitLabel = stringResource(R.string.a11y_unit_badge, unitName)
                                 Surface(
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (slotQuestion.isFlagged) WarningAmberBg else SurfaceMuted,
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        color = if (slotQuestion.isFlagged) WarningAmberBorder else HairlineBorder
-                                    ),
-                                    modifier = Modifier.size(width = 32.dp, height = 28.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = SurfaceMuted
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (slotQuestion.isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
-                                            contentDescription = null,
-                                            tint = if (slotQuestion.isFlagged) WarningAmber else InkSecondary,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = unitName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = InkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .widthIn(max = 220.dp)
+                                            .semantics { contentDescription = unitLabel }
+                                    )
                                 }
                             }
-                        }
-                    )
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 11.dp, end = 20.dp)
-                    ) {
-                        Text(
-                            text = annotatedPrompt,
-                            inlineContent = inlineFlagContent,
-                            style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp),
-                            color = InkPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 9.dp, top = 9.dp)
-                                // Without this TalkBack reads the inline flag placeholder text.
-                                .clearAndSetSemantics {
-                                    text = AnnotatedString(slotQuestion.prompt)
-                                    heading()
+                            if (targetSlot >= uiState.firstPassCount) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = WarningAmberBg,
+                                    border = BorderStroke(1.dp, WarningAmberBorder)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.badge_retry),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = WarningAmber,
+                                        modifier = Modifier
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .testTag("retry_badge")
+                                    )
                                 }
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .toggleable(
-                                    value = slotQuestion.isFlagged,
-                                    role = Role.Checkbox,
-                                    onValueChange = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        viewModel.toggleFlagCurrent()
-                                    }
-                                )
-                                .semantics { contentDescription = flagLabel }
-                                .testTag("quiz_flag_button")
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-
-                        when (val payload = slotQuestion.payload) {
-                            is QuestionPayload.SingleChoice -> {
-                                val selected = (slotAnswer as? UserAnswer.SingleChoice)?.selectedIndex
-                                SingleChoiceInput(
-                                    payload = payload,
-                                    selectedIndex = selected,
-                                    isEvaluated = slotEvaluation != null,
-                                    isLocked = slotLocked,
-                                    onSelect = { viewModel.selectSingleChoice(it) }
-                                )
                             }
 
-                            is QuestionPayload.TrueFalse -> {
-                                val selected = (slotAnswer as? UserAnswer.TrueFalse)?.selectedAnswer
-                                TrueFalseInput(
-                                    payload = payload,
-                                    selectedAnswer = selected,
-                                    isEvaluated = slotEvaluation != null,
-                                    isLocked = slotLocked,
-                                    onSelect = { viewModel.selectTrueFalse(it) }
-                                )
-                            }
-
-                            is QuestionPayload.MultipleChoice -> {
-                                val selected = (slotAnswer as? UserAnswer.MultipleChoice)?.selectedIndices
-                                    ?: emptySet()
-                                MultipleChoiceInput(
-                                    payload = payload,
-                                    selectedIndices = selected,
-                                    isEvaluated = slotEvaluation != null,
-                                    isLocked = slotLocked,
-                                    onToggle = { viewModel.toggleMultipleChoice(it) }
-                                )
-                            }
-
-                            is QuestionPayload.Matching -> {
-                                val shuffledRight = uiState.shuffledRightIndicesByQuestionId[slotQuestion.id]
-                                    ?: payload.pairs.indices.toList()
-                                MatchingInput(
-                                    payload = payload,
-                                    shuffledRightIndices = shuffledRight,
-                                    currentAnswer = slotAnswer as? UserAnswer.Matching,
-                                    isEvaluated = slotEvaluation != null,
-                                    isLocked = slotLocked,
-                                    onPairChange = { left, right -> viewModel.updateMatchingPair(left, right) }
-                                )
-                            }
-                        }
-
-                        // Polite live region: TalkBack announces the verdict when it appears.
-                        Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                            AnimatedVisibility(
-                                visible = slotEvaluation != null,
-                                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
-                            ) {
-                                slotEvaluation?.let { eval ->
-                                    EvaluationFeedbackBox(
-                                        evaluation = eval,
-                                        isDontKnow = slotAnswer is UserAnswer.DontKnow,
-                                        showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
+                            if (slotLocked && slotEvaluation == null) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = SurfaceMuted,
+                                    border = BorderStroke(1.dp, HairlineBorder)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.badge_review_readonly),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = InkSecondary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        val flagLabel = stringResource(R.string.action_flag_question)
+                        val annotatedPrompt = remember(slotQuestion.prompt) {
+                            buildAnnotatedString {
+                                appendInlineContent("flag", "[flag]")
+                                append(slotQuestion.prompt)
+                            }
+                        }
+                        val inlineFlagContent = mapOf(
+                            "flag" to InlineTextContent(
+                                Placeholder(
+                                    width = 40.sp,
+                                    height = 28.sp,
+                                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                                )
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (slotQuestion.isFlagged) WarningAmberBg else SurfaceMuted,
+                                        border = BorderStroke(
+                                            width = 1.dp,
+                                            color = if (slotQuestion.isFlagged) WarningAmberBorder else HairlineBorder
+                                        ),
+                                        modifier = Modifier.size(width = 32.dp, height = 28.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (slotQuestion.isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
+                                                contentDescription = null,
+                                                tint = if (slotQuestion.isFlagged) WarningAmber else InkSecondary,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 11.dp, end = 20.dp)
+                        ) {
+                            Text(
+                                text = annotatedPrompt,
+                                inlineContent = inlineFlagContent,
+                                style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp),
+                                color = InkPrimary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 9.dp, top = 9.dp)
+                                    // Without this TalkBack reads the inline flag placeholder text.
+                                    .clearAndSetSemantics {
+                                        text = AnnotatedString(slotQuestion.prompt)
+                                        heading()
+                                    }
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .toggleable(
+                                        value = slotQuestion.isFlagged,
+                                        role = Role.Checkbox,
+                                        onValueChange = {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            viewModel.toggleFlagCurrent()
+                                        }
+                                    )
+                                    .semantics { contentDescription = flagLabel }
+                                    .testTag("quiz_flag_button")
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+
+                            when (val payload = slotQuestion.payload) {
+                                is QuestionPayload.SingleChoice -> {
+                                    val selected = (slotAnswer as? UserAnswer.SingleChoice)?.selectedIndex
+                                    SingleChoiceInput(
+                                        payload = payload,
+                                        selectedIndex = selected,
+                                        isEvaluated = slotEvaluation != null,
+                                        isLocked = slotLocked,
+                                        displayOrder = uiState.optionOrderBySlot[targetSlot]
+                                            ?: payload.options.indices.toList(),
+                                        onSelect = { viewModel.selectSingleChoice(it) }
+                                    )
+                                }
+
+                                is QuestionPayload.TrueFalse -> {
+                                    val selected = (slotAnswer as? UserAnswer.TrueFalse)?.selectedAnswer
+                                    TrueFalseInput(
+                                        payload = payload,
+                                        selectedAnswer = selected,
+                                        isEvaluated = slotEvaluation != null,
+                                        isLocked = slotLocked,
+                                        onSelect = { viewModel.selectTrueFalse(it) }
+                                    )
+                                }
+
+                                is QuestionPayload.MultipleChoice -> {
+                                    val selected = (slotAnswer as? UserAnswer.MultipleChoice)?.selectedIndices
+                                        ?: emptySet()
+                                    MultipleChoiceInput(
+                                        payload = payload,
+                                        selectedIndices = selected,
+                                        isEvaluated = slotEvaluation != null,
+                                        isLocked = slotLocked,
+                                        displayOrder = uiState.optionOrderBySlot[targetSlot]
+                                            ?: payload.options.indices.toList(),
+                                        onToggle = { viewModel.toggleMultipleChoice(it) }
+                                    )
+                                }
+
+                                is QuestionPayload.Matching -> {
+                                    val shuffledRight = uiState.shuffledRightIndicesByQuestionId[slotQuestion.id]
+                                        ?: payload.pairs.indices.toList()
+                                    MatchingInput(
+                                        payload = payload,
+                                        shuffledRightIndices = shuffledRight,
+                                        currentAnswer = slotAnswer as? UserAnswer.Matching,
+                                        isEvaluated = slotEvaluation != null,
+                                        isLocked = slotLocked,
+                                        onPairChange = { left, right -> viewModel.updateMatchingPair(left, right) }
+                                    )
+                                }
+                            }
+
+                            // Polite live region: TalkBack announces the verdict when it appears.
+                            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                                AnimatedVisibility(
+                                    visible = slotEvaluation != null,
+                                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
+                                ) {
+                                    slotEvaluation?.let { eval ->
+                                        EvaluationFeedbackBox(
+                                            evaluation = eval,
+                                            isDontKnow = slotAnswer is UserAnswer.DontKnow,
+                                            showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
                     }
                 }
             }
@@ -729,6 +814,69 @@ fun QuizSessionScreen(
                 }
             }
         )
+    }
+}
+
+/**
+ * Shown before a slot instead of its question: the introduction of a unit seen for the first
+ * time (an advance organizer of its key ideas), or the start of the retry round.
+ */
+@Composable
+private fun SessionInterstitialContent(
+    interstitial: SessionInterstitial,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp)
+            .testTag("session_interstitial"),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        val eyebrow: String
+        val title: String
+        when (interstitial) {
+            is SessionInterstitial.UnitIntro -> {
+                eyebrow = stringResource(R.string.quiz_unit_intro_eyebrow)
+                title = interstitial.unit
+            }
+            is SessionInterstitial.RetryRound -> {
+                eyebrow = stringResource(R.string.quiz_retry_eyebrow)
+                title = stringResource(R.string.quiz_retry_title)
+            }
+        }
+        Text(
+            text = eyebrow,
+            style = MaterialTheme.typography.labelLarge,
+            color = InkSecondary
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 30.sp),
+            color = InkPrimary,
+            modifier = Modifier.semantics { heading() }
+        )
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = SurfaceWhite,
+            border = BorderStroke(1.dp, HairlineBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(modifier = Modifier.padding(20.dp)) {
+                when (interstitial) {
+                    is SessionInterstitial.UnitIntro -> UnitIntroText(intro = interstitial.intro)
+                    is SessionInterstitial.RetryRound -> Text(
+                        text = pluralStringResource(
+                            R.plurals.quiz_retry_body,
+                            interstitial.questionCount,
+                            interstitial.questionCount
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = InkPrimary
+                    )
+                }
+            }
+        }
     }
 }
 

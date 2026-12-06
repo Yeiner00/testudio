@@ -132,14 +132,9 @@ interface QuestionDao {
     @Query("UPDATE questions SET isFlagged = :flagged WHERE id = :questionId")
     suspend fun setQuestionFlagged(questionId: Long, flagged: Boolean)
 
-    /** Questions with enough attempts and at least one failure: candidates for "most failed". */
-    @Query(
-        """
-        SELECT * FROM questions
-        WHERE deckId = :deckId AND totalAttempts >= :minAttempts AND wrongCount > 0
-        """
-    )
-    fun observeFailedQuestionsForDeck(deckId: Long, minAttempts: Int): Flow<List<QuestionEntity>>
+    /** Units with at least one answered question: the user has already started them. */
+    @Query("SELECT DISTINCT unit FROM questions WHERE deckId = :deckId AND totalAttempts > 0")
+    suspend fun getStartedUnits(deckId: Long): List<String>
 
     @Query("SELECT * FROM questions WHERE deckId = :deckId AND isFlagged = 1 ORDER BY id ASC")
     fun observeFlaggedQuestionsForDeck(deckId: Long): Flow<List<QuestionEntity>>

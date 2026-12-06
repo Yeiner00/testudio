@@ -23,6 +23,16 @@ object SpacedRepetitionEngine {
         nowMillis: Long = System.currentTimeMillis()
     ): QuestionEntity {
         val updatedAttempts = question.totalAttempts + 1
+        if (isCorrect && question.repetitions >= 1 && nowMillis < question.nextReviewAt) {
+            // Early review ("practicar igual" once everything is learned): a correct answer
+            // before the question is due proves little, so its schedule stays as it was
+            // instead of stretching the interval as if the full wait had passed.
+            return question.copy(
+                lastReviewedAt = nowMillis,
+                lastResultCorrect = true,
+                totalAttempts = updatedAttempts
+            )
+        }
         if (isCorrect) {
             val newRepetitions = question.repetitions + 1
             val newEase = (question.easeFactor + 0.10f).coerceIn(1.3f, 2.8f)
@@ -61,11 +71,24 @@ object SpacedRepetitionEngine {
     }
 
     /**
-     * Selects up to [limit] questions randomly while prioritizing:
-     * 1. Previously failed questions needing reinforcement (due first, then remaining failed)
-     * 2. Unseen questions (0 attempts)
-     * 3. Previously passed questions that are due again
-     * 4. Remaining active questions still in cooldown (to guarantee full quiz length when due < limit)
+     * Builds one session of up to [limit] questions as a mix, so progress never stalls and
+     * failed questions never take over a whole session:
+     *
+     * - **New**: never-seen questions in course order (unit as it first appears in the deck,
+     *   then level 1 → 3, then file order). About 40% of the session; 20% when too many
+     *   failed and due questions have piled up (more than twice the session size).
+     * - **Reinforcement**: failed questions whose short wait is over, oldest failure first.
+     *   Capped at about 30% while new questions remain, 50% once the whole deck has been seen.
+     * - **Review**: questions answered right whose interval has come due, most overdue first.
+     *
+     * Slots a group cannot fill go, in order, to: more new questions, more reviews, early
+     * practice of learned questions (weakest first), more due reinforcement, and last the
+     * failed questions still in their wait (with a backlog, due reviews and reinforcement
+     * come before more new questions). So once every question has been seen the deck
+     * keeps working as pure spaced repetition, and "practicar igual" with nothing due
+     * practices the weakest learned questions instead of repeating the ones just failed.
+     *
+     * New questions keep their course order in the session; the rest are mixed in among them.
      */
     fun selectSmartQuestionsForQuiz(
         candidates: List<QuestionEntity>,
@@ -75,33 +98,91 @@ object SpacedRepetitionEngine {
     ): List<QuestionEntity> {
         if (candidates.isEmpty() || limit <= 0) return emptyList()
 
-        val failedDueTier = mutableListOf<QuestionEntity>()
-        val unseenTier = mutableListOf<QuestionEntity>()
-        val dueReviewTier = mutableListOf<QuestionEntity>()
-        val failedCooldownTier = mutableListOf<QuestionEntity>()
-        val cooldownTier = mutableListOf<QuestionEntity>()
+        val unitRank = HashMap<String, Int>()
+        candidates.sortedBy { it.id }.forEach { q -> unitRank.getOrPut(q.unit.trim()) { unitRank.size } }
+
+        val newTier = mutableListOf<QuestionEntity>()
+        val reinforceDueTier = mutableListOf<QuestionEntity>()
+        val reviewDueTier = mutableListOf<QuestionEntity>()
+        val practiceTier = mutableListOf<QuestionEntity>()
+        val reinforceWaitingTier = mutableListOf<QuestionEntity>()
 
         for (q in candidates) {
             val isFailed = needsReinforcement(q.lastResultCorrect, q.lapses, q.repetitions)
             val isDue = q.nextReviewAt <= nowMillis
             when {
-                isFailed && isDue -> failedDueTier += q
-                q.totalAttempts == 0 -> unseenTier += q
-                isDue -> dueReviewTier += q
-                isFailed -> failedCooldownTier += q
-                else -> cooldownTier += q
+                q.totalAttempts == 0 -> newTier += q
+                isFailed && isDue -> reinforceDueTier += q
+                isFailed -> reinforceWaitingTier += q
+                isDue -> reviewDueTier += q
+                else -> practiceTier += q
             }
         }
 
-        val ordered = buildList(candidates.size) {
-            addAll(failedDueTier.shuffled(random))
-            addAll(unseenTier.shuffled(random))
-            addAll(dueReviewTier.shuffled(random))
-            addAll(failedCooldownTier.shuffled(random))
-            addAll(cooldownTier.shuffled(random))
+        // New questions follow the deck's course order. The other groups are shuffled first so
+        // ties are broken randomly, then stable-sorted by priority.
+        val newQueue = ArrayDeque(
+            newTier.sortedWith(compareBy<QuestionEntity>({ unitRank[it.unit.trim()] ?: 0 }, { it.level }, { it.id }))
+        )
+        val reinforceDue = ArrayDeque(
+            reinforceDueTier.shuffled(random).sortedBy { it.lastWrongAt ?: it.lastReviewedAt ?: 0L }
+        )
+        val reviewDue = ArrayDeque(reviewDueTier.shuffled(random).sortedBy { it.nextReviewAt })
+        val practice = ArrayDeque(
+            practiceTier.shuffled(random).sortedWith(compareBy<QuestionEntity>({ it.easeFactor }, { it.nextReviewAt }))
+        )
+        val reinforceWaiting = ArrayDeque(reinforceWaitingTier.shuffled(random).sortedBy { it.nextReviewAt })
+
+        val courseInProgress = newQueue.isNotEmpty()
+        val backlog = courseInProgress && reinforceDue.size + reviewDue.size > 2 * limit
+        val newQuota: Int
+        val reinforceQuota: Int
+        if (courseInProgress) {
+            newQuota = ceilShare(limit, if (backlog) 0.2 else 0.4)
+            reinforceQuota = ceilShare(limit - newQuota, 0.5)
+        } else {
+            newQuota = 0
+            reinforceQuota = ceilShare(limit, 0.5)
         }
-        return ordered.take(limit)
+        val reviewQuota = (limit - newQuota - reinforceQuota).coerceAtLeast(0)
+
+        val pickedNew = mutableListOf<QuestionEntity>()
+        val pickedOthers = mutableListOf<QuestionEntity>()
+        fun take(source: ArrayDeque<QuestionEntity>, count: Int, into: MutableList<QuestionEntity>) {
+            repeat(minOf(count, source.size, limit - pickedNew.size - pickedOthers.size)) {
+                into += source.removeFirst()
+            }
+        }
+        fun fill(source: ArrayDeque<QuestionEntity>, into: MutableList<QuestionEntity>) =
+            take(source, Int.MAX_VALUE, into)
+
+        take(newQueue, newQuota, pickedNew)
+        take(reinforceDue, reinforceQuota, pickedOthers)
+        take(reviewDue, reviewQuota, pickedOthers)
+
+        if (backlog) {
+            // Catching up comes before new material until the pile is back under control.
+            fill(reviewDue, pickedOthers)
+            fill(reinforceDue, pickedOthers)
+            fill(newQueue, pickedNew)
+        } else {
+            fill(newQueue, pickedNew)
+            fill(reviewDue, pickedOthers)
+        }
+        fill(practice, pickedOthers)
+        fill(reinforceDue, pickedOthers)
+        fill(reinforceWaiting, pickedOthers)
+
+        // New questions stay in course order; reinforcement and review are spread among them.
+        val session = pickedNew.toMutableList()
+        for (q in pickedOthers.shuffled(random)) {
+            session.add(random.nextInt(session.size + 1), q)
+        }
+        return session
     }
+
+    private fun ceilShare(total: Int, share: Double): Int =
+        if (total <= 0) 0 else kotlin.math.ceil(total * share).toInt().coerceIn(1, total)
 
     /**
      * Returns selectable question count presets (10, 20, 30) bounded by [maxQuestions].
