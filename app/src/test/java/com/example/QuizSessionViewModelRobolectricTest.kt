@@ -97,6 +97,9 @@ class QuizSessionViewModelRobolectricTest {
         )
 
         waitUntil { !viewModel.uiState.value.isLoading }
+        // Choice options get a display order that is a permutation of their original indices.
+        assertEquals(setOf(0, 1, 2, 3), viewModel.uiState.value.optionOrderByQuestionId[questionIds[0]]!!.toSet())
+        assertNull(viewModel.uiState.value.optionOrderByQuestionId[questionIds[1]])
         assertFalse(viewModel.uiState.value.canGoPrevious)
         assertFalse(viewModel.uiState.value.canGoForward)
         assertEquals(0, viewModel.uiState.value.currentIndex)

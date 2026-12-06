@@ -14,8 +14,13 @@ data class ParsedQuestion(
     val type: QuestionType,
     val prompt: String,
     val payloadJson: String,
-    val explanation: String
+    val explanation: String,
+    val unit: String = "",
+    val level: Int = MIN_LEVEL
 )
+
+const val MIN_LEVEL = 1
+const val MAX_LEVEL = 3
 
 data class ParsedDeck(
     val title: String,
@@ -133,9 +138,11 @@ object JsonDeckImporter {
     ): String {
         val exportedQuestions = questions.map { question ->
             linkedMapOf<String, Any>(
-                "type" to question.type.storageKey,
-                "prompt" to question.prompt
+                "type" to question.type.storageKey
             ).apply {
+                if (question.unit.isNotBlank()) put("unit", question.unit)
+                if (question.unit.isNotBlank() || question.level != MIN_LEVEL) put("level", question.level)
+                put("prompt", question.prompt)
                 when (val payload = question.payload) {
                     is QuestionPayload.SingleChoice -> {
                         put("options", payload.options)
@@ -314,8 +321,34 @@ object JsonDeckImporter {
             type = type,
             prompt = prompt,
             payloadJson = serializePayload(payload),
-            explanation = explanation
+            explanation = explanation,
+            unit = firstNonBlankString(qMap, "unit", "unidad", "modulo", "módulo", "module").orEmpty(),
+            level = parseLevel(qMap["level"] ?: qMap["nivel"], number)
         )
+    }
+
+    /**
+     * Reads the question level: a number 1–3 or its name (concepto, relación, aplicación).
+     * Missing means level 1, so decks written before levels existed still import.
+     */
+    private fun parseLevel(raw: Any?, number: Int): Int {
+        if (raw == null) return MIN_LEVEL
+        if (raw is String && raw.isBlank()) return MIN_LEVEL
+        val byName = (raw as? String)?.let { text ->
+            when (Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD).replace("\\p{Mn}+".toRegex(), "")) {
+                "concepto", "basico", "base" -> 1
+                "relacion", "intermedio" -> 2
+                "aplicacion", "avanzado", "caso" -> 3
+                else -> null
+            }
+        }
+        // JSON numbers arrive as Double: 2.0 is level 2, while 2.5 is not a level.
+        val wholeNumber = (raw as? Double)?.takeIf { it % 1.0 == 0.0 }?.toLong()
+        val level = byName ?: if (raw is Double) wholeNumber?.toInt() else asInt(raw)
+        require(level != null && level in MIN_LEVEL..MAX_LEVEL) {
+            "Pregunta #$number: \"level\" debe ser 1 (concepto), 2 (relación) o 3 (aplicación); se recibió \"${wholeNumber ?: raw}\"."
+        }
+        return level
     }
 
     /**
@@ -382,10 +415,12 @@ object JsonDeckImporter {
     val SAMPLE_TEMPLATE_JSON = """
 {
   "title": "Biología Celular",
-  "description": "Conceptos esenciales de la célula eucariota y procariota",
+  "description": "Mini curso de ejemplo: organelos y material genético de la célula",
   "questions": [
     {
       "type": "single_choice",
+      "unit": "Organelos",
+      "level": 1,
       "prompt": "¿Qué organelo produce la mayor parte del ATP celular?",
       "options": [
         "Ribosoma",
@@ -394,35 +429,43 @@ object JsonDeckImporter {
         "Lisosoma"
       ],
       "correctIndex": 1,
-      "explanation": "La mitocondria realiza la respiración aerobia y la fosforilación oxidativa para sintetizar ATP."
+      "explanation": "La mitocondria obtiene energía de los nutrientes mediante la respiración celular. El aparato de Golgi no produce energía: empaqueta y distribuye proteínas."
     },
     {
       "type": "true_false",
-      "prompt": "Las células procariotas poseen un núcleo rodeado por membrana nuclear.",
+      "unit": "Organelos",
+      "level": 2,
+      "prompt": "Ribosomas y lisosomas cumplen la misma función: fabricar proteínas.",
       "correctAnswer": false,
-      "explanation": "Las procariotas carecen de membrana nuclear; su ADN circular se ubica en el nucleoide."
+      "explanation": "Son funciones opuestas: el ribosoma fabrica proteínas y el lisosoma digiere moléculas y restos celulares."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Organelos",
+      "level": 3,
+      "prompt": "Una célula muscular gasta mucha energía. ¿Qué organelo esperarías encontrar en mayor cantidad?",
+      "options": [
+        "Lisosomas",
+        "Vacuolas",
+        "Mitocondrias",
+        "Ribosomas"
+      ],
+      "correctIndex": 2,
+      "explanation": "Más gasto de energía exige más ATP, y el ATP sale de las mitocondrias. Los ribosomas abundan en células que fabrican muchas proteínas, no en las que gastan energía."
     },
     {
       "type": "multiple_choice",
-      "prompt": "¿Cuáles de las siguientes bases nitrogenadas están presentes en el ARN?",
+      "unit": "Material genético",
+      "level": 2,
+      "prompt": "¿Qué organelos tienen su propio ADN?",
       "options": [
-        "Adenina",
-        "Timina",
-        "Uracilo",
-        "Citosina"
+        "Mitocondria",
+        "Ribosoma",
+        "Cloroplasto",
+        "Lisosoma"
       ],
-      "correctIndices": [0, 2, 3],
-      "explanation": "El ARN contiene Adenina, Uracilo, Citosina y Guanina; la Timina es exclusiva del ADN."
-    },
-    {
-      "type": "matching",
-      "prompt": "Asocia cada estructura celular con su función principal:",
-      "pairs": [
-        { "left": "Ribosoma", "right": "Síntesis de proteínas" },
-        { "left": "Lisosoma", "right": "Digestión intracelular" },
-        { "left": "Cloroplasto", "right": "Fotosíntesis" }
-      ],
-      "explanation": "Cada organelo mantiene compartimentos especializados para las funciones vitales de la célula."
+      "correctIndices": [0, 2],
+      "explanation": "Mitocondrias y cloroplastos conservan ADN propio porque descienden de bacterias antiguas. El ribosoma lee instrucciones genéticas, pero no guarda ADN propio."
     }
   ]
 }
@@ -431,47 +474,57 @@ object JsonDeckImporter {
     val SECOND_PRELOADED_DECK_JSON = """
 {
   "title": "Fundamentos de Programación",
-  "description": "Estructuras de datos, complejidad y lógica básica",
+  "description": "Mini curso de ejemplo: estructuras de datos y orientación a objetos",
   "questions": [
     {
       "type": "single_choice",
-      "prompt": "¿Cuál es la complejidad temporal promedio de buscar una clave en una tabla hash bien distribuida?",
+      "unit": "Estructuras de datos",
+      "level": 1,
+      "prompt": "¿Qué estructura atiende primero al elemento que llegó primero (FIFO)?",
       "options": [
-        "O(n)",
-        "O(log n)",
-        "O(1)",
-        "O(n log n)"
+        "Cola",
+        "Pila",
+        "Árbol binario",
+        "Conjunto"
       ],
-      "correctIndex": 2,
-      "explanation": "Una tabla hash accede directamente al índice calculado por la función hash, logrando búsqueda promedio en tiempo constante O(1)."
+      "correctIndex": 0,
+      "explanation": "La cola funciona como una fila: entra por un extremo y sale por el otro. La pila hace lo contrario: sale primero lo último que entró."
     },
     {
       "type": "true_false",
-      "prompt": "Una pila (Stack) sigue el principio FIFO (First In, First Out).",
+      "unit": "Estructuras de datos",
+      "level": 1,
+      "prompt": "Una pila (stack) sigue el principio FIFO: primero en entrar, primero en salir.",
       "correctAnswer": false,
-      "explanation": "Una pila sigue el principio LIFO (Last In, First Out): el último elemento en entrar es el primero en salir."
+      "explanation": "La pila sigue LIFO: el último elemento en entrar es el primero en salir, como una pila de platos. FIFO es el principio de la cola."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Estructuras de datos",
+      "level": 3,
+      "prompt": "Un editor de texto debe deshacer la última acción realizada. ¿Qué estructura usarías?",
+      "options": [
+        "Cola",
+        "Pila",
+        "Conjunto",
+        "Tabla hash"
+      ],
+      "correctIndex": 1,
+      "explanation": "Deshacer siempre revierte lo más reciente primero, que es exactamente LIFO. Una cola desharía primero la acción más antigua."
     },
     {
       "type": "multiple_choice",
-      "prompt": "¿Cuáles de los siguientes son principios o características de la programación orientada a objetos?",
+      "unit": "Programación orientada a objetos",
+      "level": 1,
+      "prompt": "¿Cuáles son pilares de la programación orientada a objetos?",
       "options": [
         "Encapsulamiento",
         "Polimorfismo",
-        "Punteros desreferenciados",
+        "Recursividad",
         "Herencia"
       ],
       "correctIndices": [0, 1, 3],
-      "explanation": "Encapsulamiento, polimorfismo y herencia (junto con abstracción) son pilares de la POO."
-    },
-    {
-      "type": "matching",
-      "prompt": "Asocia cada estructura de datos con su comportamiento característico:",
-      "pairs": [
-        { "left": "Cola (Queue)", "right": "Primero en entrar, primero en salir (FIFO)" },
-        { "left": "Árbol binario de búsqueda", "right": "Hijos menores a la izquierda y mayores a la derecha" },
-        { "left": "Conjunto (Set)", "right": "Colección sin elementos duplicados" }
-      ],
-      "explanation": "Elegir la estructura adecuada optimiza las operaciones de inserción, búsqueda y eliminación."
+      "explanation": "Encapsulamiento, herencia y polimorfismo (junto con la abstracción) son los pilares de la POO. La recursividad es una técnica que existe en cualquier paradigma."
     }
   ]
 }

@@ -77,6 +77,8 @@ fun SingleChoiceInput(
     selectedIndex: Int?,
     isEvaluated: Boolean,
     isLocked: Boolean = isEvaluated,
+    /** Order to show the options in, as original option indices. Answers stay in original indices. */
+    displayOrder: List<Int> = payload.options.indices.toList(),
     onSelect: (Int) -> Unit
 ) {
     val view = LocalView.current
@@ -84,7 +86,8 @@ fun SingleChoiceInput(
         modifier = Modifier.semantics { selectableGroup() },
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        payload.options.forEachIndexed { index, option ->
+        displayOrder.forEachIndexed { position, index ->
+            val option = payload.options[index]
             val isCorrectOption = index == payload.correctIndex
             val isChosen = index == selectedIndex
             // Read aloud by TalkBack once the answer is revealed: colour alone carries the verdict.
@@ -151,7 +154,7 @@ fun SingleChoiceInput(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val letter = ('A' + index).toString()
+                    val letter = ('A' + position).toString()
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -313,12 +316,15 @@ fun MultipleChoiceInput(
     selectedIndices: Set<Int>,
     isEvaluated: Boolean,
     isLocked: Boolean = isEvaluated,
+    /** Order to show the options in, as original option indices. Answers stay in original indices. */
+    displayOrder: List<Int> = payload.options.indices.toList(),
     onToggle: (Int) -> Unit
 ) {
     val view = LocalView.current
     val correctSet = remember(payload) { payload.correctIndices.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        payload.options.forEachIndexed { index, option ->
+        displayOrder.forEach { index ->
+            val option = payload.options[index]
             val isSelected = index in selectedIndices
             val isCorrect = index in correctSet
             val isMissedCorrect = isEvaluated && isCorrect && !isSelected

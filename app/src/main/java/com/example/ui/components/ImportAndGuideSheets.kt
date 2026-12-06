@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.domain.DeckAuthoringGuide
 import com.example.domain.JsonDeckImporter
 import com.example.ui.screens.JsonFileContent
 import com.example.ui.screens.JsonFileError
@@ -305,11 +306,18 @@ fun JsonGuideModalSheet(
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     var copiedFeedback by remember { mutableStateOf(false) }
+    var aiPromptCopied by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
         if (copiedFeedback) {
             delay(2000L)
             copiedFeedback = false
+        }
+    }
+    LaunchedEffect(aiPromptCopied) {
+        if (aiPromptCopied) {
+            delay(2000L)
+            aiPromptCopied = false
         }
     }
 
@@ -339,6 +347,53 @@ fun JsonGuideModalSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkSecondary
             )
+
+            Text(
+                text = stringResource(R.string.guide_ai_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = InkPrimary
+            )
+            Text(
+                text = stringResource(R.string.guide_ai_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary
+            )
+            OutlinedButton(
+                onClick = {
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(
+                            ClipEntry(ClipData.newPlainText("Testudio IA", DeckAuthoringGuide.AI_PROMPT))
+                        )
+                    }
+                    aiPromptCopied = true
+                },
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (aiPromptCopied) CorrectGreenBorder else InkPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("copy_ai_prompt_button")
+            ) {
+                Icon(
+                    imageVector = if (aiPromptCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    tint = if (aiPromptCopied) CorrectGreen else InkPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(
+                        if (aiPromptCopied) R.string.ai_prompt_copied_inline else R.string.action_copy_ai_prompt
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (aiPromptCopied) CorrectGreen else InkPrimary
+                )
+            }
+
+            HorizontalDivider(color = HairlineBorder)
 
             Surface(
                 shape = MaterialTheme.shapes.medium,

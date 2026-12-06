@@ -99,7 +99,9 @@ data class StudyQuestion(
     val isFlagged: Boolean = false,
     val totalAttempts: Int = 0,
     val wrongCount: Int = 0,
-    val lastWrongAt: Long? = null
+    val lastWrongAt: Long? = null,
+    val unit: String = "",
+    val level: Int = 1
 ) {
     fun isDue(nowMillis: Long): Boolean = nextReviewAt <= nowMillis
     fun needsReinforcement(): Boolean = needsReinforcement(lastResultCorrect, lapses, repetitions)

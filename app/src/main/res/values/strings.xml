@@ -71,7 +71,7 @@
     <string name="action_delete">Eliminar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="cooldown_dialog_title">Mazo al día</string>
-    <string name="cooldown_dialog_message">Todas las preguntas activas están en tiempo de espera para no repetirse. Próximo repaso en %1$s.</string>
+    <string name="cooldown_dialog_message">Ya repasaste todo lo pendiente. Próximo repaso en %1$s. Si practicas ahora, salen primero las preguntas que más te cuestan y sus repasos programados no cambian.</string>
     <string name="action_practice_anyway">Repasar de todas formas</string>
     <string name="action_close">Cerrar</string>
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
@@ -85,7 +85,11 @@
     <string name="action_import_text">Importar JSON pegado</string>
     <string name="action_view_json_example">Ver ejemplo y copiar JSON</string>
     <string name="guide_title">Guía y plantilla JSON</string>
-    <string name="guide_intro">Usa este formato simple para crear tus propios mazos. Incluye los 4 tipos: opción única, múltiple, verdadero/falso y asocie. Opcional: añade \"group\": \"Redes\" para que el mazo entre directo a un grupo.</string>
+    <string name="guide_intro">Un mazo funciona como un curso corto. Agrupa las preguntas en unidades (\"unit\") y marca cada una con su nivel (\"level\"): 1 concepto, 2 relación, 3 aplicación. La app enseña las preguntas nuevas en ese orden y mezcla repasos de lo anterior. Tipos: opción única, múltiple y verdadero/falso. Opcional: \"group\": \"Redes\" para meter el mazo en un grupo.</string>
+    <string name="guide_ai_title">Crear un mazo con IA</string>
+    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. Incluyen las reglas para que la respuesta correcta no se adivine por su largo ni por su forma.</string>
+    <string name="action_copy_ai_prompt">Copiar instrucciones para IA</string>
+    <string name="ai_prompt_copied_inline">¡Instrucciones copiadas!</string>
     <string name="action_copy_template">Copiar plantilla</string>
     <string name="template_copied">Plantilla JSON copiada al portapapeles</string>
     <string name="template_copied_inline">¡Plantilla copiada!</string>

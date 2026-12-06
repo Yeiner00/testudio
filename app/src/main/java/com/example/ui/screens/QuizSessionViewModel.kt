@@ -34,6 +34,11 @@ data class QuizSessionUiState(
     val currentIndex: Int = 0,
     val highestVisitedIndex: Int = 0,
     val shuffledRightIndicesByQuestionId: Map<Long, List<Int>> = emptyMap(),
+    /**
+     * Display order of choice options per question (original option indices), shuffled each
+     * session so the right answer cannot be remembered by its position.
+     */
+    val optionOrderByQuestionId: Map<Long, List<Int>> = emptyMap(),
     val currentAnswer: UserAnswer? = null,
     val currentEvaluation: EvaluationResult? = null,
     val isReviewingAnswered: Boolean = false,
@@ -91,6 +96,18 @@ class QuizSessionViewModel(
                 }
             }
         }
+        val optionOrderMap = withContext(Dispatchers.Default) {
+            buildMap<Long, List<Int>> {
+                loaded.forEach { q ->
+                    val optionCount = when (val payload = q.payload) {
+                        is QuestionPayload.SingleChoice -> payload.options.size
+                        is QuestionPayload.MultipleChoice -> payload.options.size
+                        else -> 0
+                    }
+                    if (optionCount > 1) put(q.id, (0 until optionCount).shuffled())
+                }
+            }
+        }
         draftAnswersByQuestionId.clear()
         _uiState.value = QuizSessionUiState(
             isLoading = false,
@@ -99,6 +116,7 @@ class QuizSessionViewModel(
             currentIndex = 0,
             highestVisitedIndex = 0,
             shuffledRightIndicesByQuestionId = shuffledMap,
+            optionOrderByQuestionId = optionOrderMap,
             currentAnswer = null,
             currentEvaluation = null,
             isReviewingAnswered = false,

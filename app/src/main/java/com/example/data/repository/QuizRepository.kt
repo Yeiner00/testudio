@@ -127,7 +127,9 @@ class QuizRepository(
                                 prompt = q.prompt,
                                 payloadJson = q.payloadJson,
                                 explanation = q.explanation,
-                                nextReviewAt = createdAt
+                                nextReviewAt = createdAt,
+                                unit = q.unit,
+                                level = q.level
                             )
                         }
                     }
@@ -237,7 +239,9 @@ class QuizRepository(
                         prompt = q.prompt,
                         payloadJson = q.payloadJson,
                         explanation = q.explanation,
-                        nextReviewAt = nowMillis
+                        nextReviewAt = nowMillis,
+                        unit = q.unit,
+                        level = q.level
                     )
                 }
             }
@@ -359,7 +363,9 @@ class QuizRepository(
             isFlagged = isFlagged,
             totalAttempts = totalAttempts,
             wrongCount = wrongCount,
-            lastWrongAt = lastWrongAt
+            lastWrongAt = lastWrongAt,
+            unit = unit,
+            level = level
         )
     }
 }

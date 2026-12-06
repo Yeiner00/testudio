@@ -624,6 +624,8 @@ fun QuizSessionScreen(
                                     selectedIndex = selected,
                                     isEvaluated = slotEvaluation != null,
                                     isLocked = slotLocked,
+                                    displayOrder = uiState.optionOrderByQuestionId[slotQuestion.id]
+                                        ?: payload.options.indices.toList(),
                                     onSelect = { viewModel.selectSingleChoice(it) }
                                 )
                             }
@@ -647,6 +649,8 @@ fun QuizSessionScreen(
                                     selectedIndices = selected,
                                     isEvaluated = slotEvaluation != null,
                                     isLocked = slotLocked,
+                                    displayOrder = uiState.optionOrderByQuestionId[slotQuestion.id]
+                                        ?: payload.options.indices.toList(),
                                     onToggle = { viewModel.toggleMultipleChoice(it) }
                                 )
                             }

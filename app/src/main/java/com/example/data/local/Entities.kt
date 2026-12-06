@@ -52,7 +52,14 @@ data class QuestionEntity(
     val isFlagged: Boolean = false,
     val totalAttempts: Int = 0,
     val wrongCount: Int = 0,
-    val lastWrongAt: Long? = null
+    val lastWrongAt: Long? = null,
+    /**
+     * Course unit the question belongs to (e.g. "Modelo OSI"). Blank = no unit. Units are
+     * taught in the order they first appear in the deck file, which is the question id order.
+     */
+    val unit: String = "",
+    /** Difficulty step inside its unit: 1 concept, 2 relation, 3 application. */
+    val level: Int = 1
 )
 
 @Entity(
