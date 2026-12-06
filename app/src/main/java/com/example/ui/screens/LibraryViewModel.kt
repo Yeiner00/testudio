@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
 import android.content.ContentResolver
+import android.content.res.Resources
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.data.local.DeckWithStats
 import com.example.data.model.DeckLaunchResult
 import com.example.data.repository.ExportedDeckFile
@@ -57,8 +59,17 @@ data class LibraryUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class LibraryViewModel(
-    private val repository: QuizRepository
+    private val repository: QuizRepository,
+    /** Application resources, for the messages this ViewModel builds itself. */
+    private val resources: Resources
 ) : ViewModel() {
+
+    private fun questionsText(count: Int): String =
+        resources.getQuantityString(R.plurals.questions_count, count, count)
+
+    private val invalidJsonMessage: String
+        get() = resources.getString(R.string.import_error_invalid_json)
+
 
     private val refreshTick = MutableStateFlow(System.currentTimeMillis())
     private val searchQuery = MutableStateFlow("")
@@ -241,11 +252,12 @@ class LibraryViewModel(
             isImporting.value = false
             result.fold(
                 onSuccess = { (_, count) ->
-                    snackbarMessage.value = "Mazo importado con $count preguntas"
+                    snackbarMessage.value =
+                        resources.getString(R.string.import_success_single, questionsText(count))
                     onSuccess()
                 },
                 onFailure = { error ->
-                    importError.value = error.message ?: "Formato JSON no válido."
+                    importError.value = error.message ?: invalidJsonMessage
                 }
             )
         }
@@ -277,7 +289,7 @@ class LibraryViewModel(
                     onFailure = { error ->
                         failures += JsonFileError(
                             file.name,
-                            error.message ?: "Formato JSON no válido."
+                            error.message ?: invalidJsonMessage
                         )
                     }
                 )
@@ -286,20 +298,28 @@ class LibraryViewModel(
 
             if (importedDecks > 0) {
                 snackbarMessage.value = if (importedDecks == 1) {
-                    "Mazo importado con $importedQuestions preguntas"
+                    resources.getString(R.string.import_success_single, questionsText(importedQuestions))
                 } else {
-                    "$importedDecks mazos importados ($importedQuestions preguntas)"
+                    resources.getString(
+                        R.string.import_success_many,
+                        importedDecks,
+                        questionsText(importedQuestions)
+                    )
                 }
             }
             if (failures.isEmpty()) {
                 onAllImported()
             } else {
                 val header = if (importedDecks > 0) {
-                    "Se importaron $importedDecks de ${importedDecks + failures.size} archivos. No se pudieron importar:"
+                    resources.getString(
+                        R.string.import_partial_header,
+                        importedDecks,
+                        importedDecks + failures.size
+                    )
                 } else if (failures.size == 1) {
                     null
                 } else {
-                    "No se pudo importar ningún archivo:"
+                    resources.getString(R.string.import_none_header)
                 }
                 importError.value = if (header == null) {
                     "${failures[0].name}: ${failures[0].message}"
@@ -332,7 +352,8 @@ class LibraryViewModel(
                     pendingExport.value = exported
                 },
                 onFailure = { error ->
-                    snackbarMessage.value = error.message ?: "No se pudo exportar el mazo"
+                    snackbarMessage.value =
+                        error.message ?: resources.getString(R.string.export_error_generic)
                 }
             )
         }

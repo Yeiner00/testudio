@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                     }
                 ) {
                     composable(NoctisRoutes.LIBRARY) {
-                        val factory = remember { NoctisViewModelFactory(repository) }
+                        val factory = remember { NoctisViewModelFactory(repository, resources = applicationContext.resources) }
                         val viewModel: LibraryViewModel = viewModel(factory = factory)
                         LibraryScreen(
                             viewModel = viewModel,
@@ -115,8 +115,7 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate(NoctisRoutes.deckFlagged(deckId)) {
                                     launchSingleTop = true
                                 }
-                            },
-                            onExitApp = { finish() }
+                            }
                         )
                     }
 
@@ -128,7 +127,11 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val deckId = backStackEntry.arguments?.getLong("deckId") ?: -1L
                         val factory = remember(deckId) {
-                            NoctisViewModelFactory(repository = repository, deckId = deckId)
+                            NoctisViewModelFactory(
+                                repository = repository,
+                                resources = applicationContext.resources,
+                                deckId = deckId
+                            )
                         }
                         val viewModel: FlaggedQuestionsViewModel = viewModel(factory = factory)
                         FlaggedQuestionsScreen(
@@ -152,7 +155,11 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val deckId = backStackEntry.arguments?.getLong("deckId") ?: -1L
                         val factory = remember(deckId) {
-                            NoctisViewModelFactory(repository = repository, deckId = deckId)
+                            NoctisViewModelFactory(
+                                repository = repository,
+                                resources = applicationContext.resources,
+                                deckId = deckId
+                            )
                         }
                         val viewModel: DeckPrepViewModel = viewModel(factory = factory)
                         DeckPrepScreen(
@@ -169,7 +176,11 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val deckId = backStackEntry.arguments?.getLong("deckId") ?: -1L
                         val factory = remember(deckId) {
-                            NoctisViewModelFactory(repository = repository, deckId = deckId)
+                            NoctisViewModelFactory(
+                                repository = repository,
+                                resources = applicationContext.resources,
+                                deckId = deckId
+                            )
                         }
                         val viewModel: DeckDetailsViewModel = viewModel(factory = factory)
                         DeckDetailsScreen(
@@ -193,6 +204,7 @@ class MainActivity : ComponentActivity() {
                         val factory = remember(deckId, questionIds) {
                             NoctisViewModelFactory(
                                 repository = repository,
+                                resources = applicationContext.resources,
                                 deckId = deckId,
                                 questionIds = questionIds
                             )

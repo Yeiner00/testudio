@@ -26,6 +26,16 @@ data class ParsedDeck(
 
 object JsonDeckImporter {
 
+    /**
+     * Placeholder older versions stored when a question had no explanation. It is not an
+     * explanation, so it is treated as empty wherever it is read back.
+     */
+    const val LEGACY_MISSING_EXPLANATION = "No se incluyó explicación adicional en este JSON."
+
+    /** Drops the legacy placeholder: a question without explanation has an empty one. */
+    fun cleanExplanation(raw: String): String =
+        if (raw.trim() == LEGACY_MISSING_EXPLANATION) "" else raw
+
     private val moshi: Moshi = Moshi.Builder().build()
 
     private val mapType = Types.newParameterizedType(
@@ -232,8 +242,9 @@ object JsonDeckImporter {
         val prompt = firstNonBlankString(qMap, "prompt", "question", "pregunta")
             ?: throw IllegalArgumentException("Pregunta #$number: falta el enunciado \"prompt\".")
 
-        val explanation = firstNonBlankString(qMap, "explanation", "razon", "explicacion")
-            ?: "No se incluyó explicación adicional en este JSON."
+        val explanation = cleanExplanation(
+            firstNonBlankString(qMap, "explanation", "razon", "explicacion").orEmpty()
+        )
 
         val payload: QuestionPayload = when (type) {
             QuestionType.SINGLE_CHOICE -> {

@@ -139,12 +139,12 @@ class DeckPrepViewModel(
         }
     }
 
-    fun resetCooldowns() {
+    fun resetCooldowns(doneMessage: String) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             repository.resetDeckCooldowns(deckId, now)
             nowMillis.value = now
-            snackbarMessage.value = "Todas las preguntas están listas para practicar"
+            snackbarMessage.value = doneMessage
         }
     }
 

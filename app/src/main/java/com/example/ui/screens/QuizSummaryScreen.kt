@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -126,10 +127,11 @@ fun QuizSummaryScreen(
                                     uiState.accuracyPercent >= 45 -> InkPrimary
                                     else -> WrongRed
                                 }
+                                val trackColor = SurfaceMuted
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val stroke = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
                                     drawArc(
-                                        color = SurfaceMuted,
+                                        color = trackColor,
                                         startAngle = -90f,
                                         sweepAngle = 360f,
                                         useCenter = false,
@@ -260,7 +262,7 @@ fun QuizSummaryScreen(
                             border = BorderStroke(1.dp, HairlineBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp)
+                                .heightIn(min = 50.dp)
                                 .testTag("view_details_button")
                         ) {
                             Text(
@@ -304,11 +306,13 @@ fun QuizSummaryScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = CorrectGreen
                                     )
-                                    Text(
-                                        text = record.evaluation.explanation,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = InkSecondary
-                                    )
+                                    if (record.evaluation.explanation.isNotBlank()) {
+                                        Text(
+                                            text = record.evaluation.explanation,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = InkSecondary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -326,7 +330,7 @@ fun QuizSummaryScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .testTag("repeat_quiz_button")
                         ) {
                             Text(
@@ -341,7 +345,7 @@ fun QuizSummaryScreen(
                             border = BorderStroke(1.dp, InkPrimary),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .testTag("finish_summary_button")
                         ) {
                             Text(
