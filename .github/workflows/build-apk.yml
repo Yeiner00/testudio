@@ -40,19 +40,19 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
+      # Gradle version comes from the wrapper (gradle/wrapper/gradle-wrapper.properties), so CI
+      # and local builds always use the same one. setup-gradle also validates the wrapper JAR.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.9.2'
 
       - name: Run unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Release APK
         env:
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
