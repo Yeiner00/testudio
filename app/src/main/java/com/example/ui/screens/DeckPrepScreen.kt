@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -516,7 +514,7 @@ private fun SelectableQuestionCard(
             question.isFlagged -> WarningAmberBg
             else -> SurfaceWhite
         },
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "prep_card_bg"
     )
     val border by animateColorAsState(
@@ -525,7 +523,7 @@ private fun SelectableQuestionCard(
             question.isFlagged -> WarningAmberBorder
             else -> HairlineBorder
         },
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "prep_card_border"
     )
 

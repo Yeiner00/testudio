@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +76,7 @@ fun QuizSummaryScreen(
     }
     val sweepFraction by animateFloatAsState(
         targetValue = if (animateGauge) targetFraction else 0f,
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "accuracy_gauge"
     )
 
@@ -140,7 +138,8 @@ fun QuizSummaryScreen(
                                     drawArc(
                                         color = arcColor,
                                         startAngle = -90f,
-                                        sweepAngle = 360f * sweepFraction,
+                                        // The spring can overshoot its target: never draw past a full circle.
+                                        sweepAngle = 360f * sweepFraction.coerceIn(0f, 1f),
                                         useCenter = false,
                                         style = stroke
                                     )

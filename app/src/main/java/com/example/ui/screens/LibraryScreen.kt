@@ -5,9 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -292,7 +290,7 @@ fun LibraryScreen(
 
                 AnimatedVisibility(
                     visible = !uiState.isLoading,
-                    enter = fadeIn(tween(durationMillis = 260, easing = FastOutSlowInEasing)),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -1261,7 +1259,7 @@ private fun GroupSectionHeader(
     val moveLabel = stringResource(R.string.group_move)
     val chevronRotation by animateFloatAsState(
         targetValue = if (collapsed) -90f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "group_chevron"
     )
 

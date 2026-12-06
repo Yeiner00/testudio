@@ -5,12 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -64,27 +63,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             NoctisQuizTheme {
                 val navController = rememberNavController()
+                // Springs from the theme's expressive motion scheme: movement settles with a
+                // slight bounce, fades stay non-bouncy (effects specs never overshoot).
+                val motion = MaterialTheme.motionScheme
 
                 NavHost(
                     navController = navController,
                     startDestination = NoctisRoutes.LIBRARY,
-                    // Short transitions keep navigation feeling instant while still giving
-                    // a sense of direction.
+                    // Fast specs keep navigation feeling instant while still giving a sense of
+                    // direction.
                     enterTransition = {
-                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
+                        fadeIn(motion.fastEffectsSpec()) +
+                            slideInHorizontally(motion.fastSpatialSpec()) { it / 16 }
                     },
                     exitTransition = {
-                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
+                        fadeOut(motion.fastEffectsSpec()) +
+                            slideOutHorizontally(motion.fastSpatialSpec()) { -it / 24 }
                     },
                     popEnterTransition = {
-                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 24 }
+                        fadeIn(motion.fastEffectsSpec()) +
+                            slideInHorizontally(motion.fastSpatialSpec()) { -it / 24 }
                     },
                     popExitTransition = {
-                        fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 16 }
+                        fadeOut(motion.fastEffectsSpec()) +
+                            slideOutHorizontally(motion.fastSpatialSpec()) { it / 16 }
                     }
                 ) {
                     composable(NoctisRoutes.LIBRARY) {
