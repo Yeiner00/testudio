@@ -44,9 +44,14 @@ class AppSmokeTest {
         waitForText("Biología Celular")
         composeRule.onNodeWithText("Fundamentos de Programación").assertIsDisplayed()
 
-        // Opening a deck starts a quiz with its 4 questions.
+        // Opening a deck starts a quiz with its 4 questions, after the first unit's intro. The
+        // intro is not a question, so the counter names it instead of showing "1/4".
         composeRule.onNodeWithText("Biología Celular").performClick()
-        waitForTag("quiz_progress_counter")
+        waitForTag("session_interstitial")
+        composeRule.onNodeWithTag("quiz_progress_counter")
+            .assertTextEquals(composeRule.activity.getString(R.string.quiz_counter_intro))
+        composeRule.onNodeWithTag("start_interstitial_button").performClick()
+        waitForTag("show_answer_button")
         composeRule.onNodeWithTag("quiz_progress_counter").assertTextEquals("1/4")
 
         // Nothing answered yet, so closing goes straight back to the library.
