@@ -15,7 +15,9 @@ data class DeckEntity(
     val createdAt: Long,
     val questionLimit: Int = 10,
     /** Optional folder-like group shown in the library (e.g. "Redes"). Blank = no group. */
-    val groupName: String = ""
+    val groupName: String = "",
+    /** Unit introductions from the deck file, as a JSON array of { name, intro }. Blank = none. */
+    val unitIntrosJson: String = ""
 )
 
 @Entity(

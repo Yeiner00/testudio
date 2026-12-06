@@ -72,9 +72,11 @@ fun QuizSummaryScreen(
 
     LaunchedEffect(Unit) { animateGauge = true }
 
-    val targetFraction = if (uiState.records.isEmpty()) 0f else {
-        uiState.correctCount.toFloat() / uiState.records.size.toFloat()
+    // The grade counts first attempts only; the retry round is shown apart.
+    val targetFraction = if (uiState.firstPassAnsweredCount == 0) 0f else {
+        uiState.correctCount.toFloat() / uiState.firstPassAnsweredCount.toFloat()
     }
+    val recoveredIds = uiState.recoveredQuestionIds
     val sweepFraction by animateFloatAsState(
         targetValue = if (animateGauge) targetFraction else 0f,
         animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
@@ -220,6 +222,36 @@ fun QuizSummaryScreen(
                     }
                 }
 
+                if (uiState.hasRetryRound) {
+                    item(key = "retry_result") {
+                        val retried = uiState.totalCount - uiState.firstPassCount
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = SurfaceWhite,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("summary_retry_result")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.summary_retry_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = InkPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.summary_retry_result, recoveredIds.size, retried),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (uiState.missedRecords.isEmpty()) {
                     item {
                         Surface(
@@ -298,6 +330,13 @@ fun QuizSummaryScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         color = InkPrimary
                                     )
+                                    if (record.question.id in recoveredIds) {
+                                        Text(
+                                            text = stringResource(R.string.summary_recovered_badge),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = CorrectGreen
+                                        )
+                                    }
                                     Text(
                                         text = stringResource(
                                             R.string.matching_correct_pair,

@@ -22,11 +22,21 @@ data class ParsedQuestion(
 const val MIN_LEVEL = 1
 const val MAX_LEVEL = 3
 
+/**
+ * A course unit's introduction: the key ideas shown before its first question. One idea per
+ * line. Units are still ordered by their first question in the deck.
+ */
+data class DeckUnit(
+    val name: String,
+    val intro: String
+)
+
 data class ParsedDeck(
     val title: String,
     val description: String,
     val questions: List<ParsedQuestion>,
-    val group: String = ""
+    val group: String = "",
+    val units: List<DeckUnit> = emptyList()
 )
 
 object JsonDeckImporter {
@@ -50,6 +60,9 @@ object JsonDeckImporter {
     )
     private val mapAdapter = moshi.adapter<Map<String, Any?>>(mapType)
     private val prettyMapAdapter = mapAdapter.indent("  ")
+    private val listAdapter = moshi.adapter<List<Any?>>(
+        Types.newParameterizedType(List::class.java, Any::class.java)
+    )
 
     fun parseDeck(rawJson: String): Result<ParsedDeck> = runCatching {
         val trimmed = stripMarkdownFence(rawJson.trim())
@@ -103,8 +116,52 @@ object JsonDeckImporter {
             title = title,
             description = description,
             questions = parsedQuestions,
-            group = group
+            group = group,
+            units = parseUnits(root["units"] ?: root["unidades"])
         )
+    }
+
+    /**
+     * Reads the optional top-level "units" list: { "name": ..., "intro": ... } per unit. The
+     * intro may be a string (one idea per line) or a list of strings. Units without an intro
+     * are skipped; a repeated name keeps its first intro.
+     */
+    private fun parseUnits(raw: Any?): List<DeckUnit> {
+        if (raw == null) return emptyList()
+        val list = raw as? List<*>
+            ?: throw IllegalArgumentException("\"units\" debe ser un arreglo de objetos { \"name\", \"intro\" }.")
+        val seen = mutableSetOf<String>()
+        return list.mapIndexedNotNull { index, entry ->
+            @Suppress("UNCHECKED_CAST")
+            val uMap = entry as? Map<String, Any?>
+                ?: throw IllegalArgumentException("La unidad #${index + 1} de \"units\" no es un objeto JSON válido.")
+            val name = firstNonBlankString(uMap, "name", "nombre", "unit", "unidad", "title", "titulo")
+                ?: throw IllegalArgumentException("La unidad #${index + 1} de \"units\" no tiene \"name\".")
+            val rawIntro = uMap["intro"] ?: uMap["introduccion"] ?: uMap["introducción"] ?: uMap["resumen"]
+            val intro = when (rawIntro) {
+                is String -> rawIntro.trim()
+                is List<*> -> rawIntro.mapNotNull { it?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+                null -> ""
+                else -> throw IllegalArgumentException("La unidad \"$name\": \"intro\" debe ser texto o una lista de textos.")
+            }
+            val key = name.trim()
+            if (intro.isEmpty() || !seen.add(key)) null else DeckUnit(key, intro)
+        }
+    }
+
+    /** Stores unit intros in the deck row as a JSON array; blank when there are none. */
+    fun serializeUnits(units: List<DeckUnit>): String =
+        if (units.isEmpty()) "" else listAdapter.toJson(units.map { mapOf("name" to it.name, "intro" to it.intro) })
+
+    fun deserializeUnits(json: String): List<DeckUnit> {
+        if (json.isBlank()) return emptyList()
+        val list = runCatching { listAdapter.fromJson(json) }.getOrNull() ?: return emptyList()
+        return list.mapNotNull { entry ->
+            val map = entry as? Map<*, *> ?: return@mapNotNull null
+            val name = map["name"]?.toString()?.trim().orEmpty()
+            val intro = map["intro"]?.toString()?.trim().orEmpty()
+            if (name.isEmpty() || intro.isEmpty()) null else DeckUnit(name, intro)
+        }
     }
 
     fun serializePayload(payload: QuestionPayload): String {
@@ -134,7 +191,8 @@ object JsonDeckImporter {
         title: String,
         description: String,
         questions: List<StudyQuestion>,
-        group: String = ""
+        group: String = "",
+        units: List<DeckUnit> = emptyList()
     ): String {
         val exportedQuestions = questions.map { question ->
             linkedMapOf<String, Any>(
@@ -178,6 +236,17 @@ object JsonDeckImporter {
             }
             if (group.isNotBlank()) {
                 put("group", group)
+            }
+            if (units.isNotEmpty()) {
+                put(
+                    "units",
+                    units.map { unit ->
+                        linkedMapOf<String, Any>(
+                            "name" to unit.name,
+                            "intro" to unit.intro.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                        )
+                    }
+                )
             }
             put("questions", exportedQuestions)
         }
@@ -416,6 +485,19 @@ object JsonDeckImporter {
 {
   "title": "Biología Celular",
   "description": "Mini curso de ejemplo: organelos y material genético de la célula",
+  "units": [
+    {
+      "name": "Organelos",
+      "intro": [
+        "Cada organelo cumple una tarea: la mitocondria produce energía (ATP) y el ribosoma fabrica proteínas.",
+        "El lisosoma digiere restos y el aparato de Golgi empaqueta y distribuye proteínas."
+      ]
+    },
+    {
+      "name": "Material genético",
+      "intro": "El ADN guarda las instrucciones de la célula. Mitocondrias y cloroplastos tienen ADN propio."
+    }
+  ],
   "questions": [
     {
       "type": "single_choice",

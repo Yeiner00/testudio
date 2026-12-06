@@ -19,6 +19,7 @@ ESTRUCTURA
   3 = Aplicación: un caso breve, un diagnóstico o una decisión que exige usar lo aprendido.
 - Dentro de cada unidad ordena las preguntas por nivel: 1, luego 2, luego 3. En total, cerca de 40% nivel 1, 35% nivel 2 y 25% nivel 3.
 - Puedes cerrar con una unidad "Integración" que mezcle conceptos de varias unidades en casos de nivel 3.
+- Escribe una introducción por unidad en "units": 2 o 3 ideas clave, una frase corta cada una (máximo ~120 caracteres). La app la muestra antes de la primera pregunta de la unidad. Usa solo datos que luego se pregunten.
 - Pregunta cada concepto importante al menos dos veces desde ángulos distintos (definición, contraste, caso).
 
 TIPOS (solo estos tres)
@@ -52,6 +53,9 @@ Responde solo con JSON válido, sin texto antes ni después:
   "title": "...",
   "description": "Una frase con lo que cubre el curso",
   "group": "opcional, por ejemplo Redes",
+  "units": [
+    { "name": "...", "intro": ["Idea clave 1", "Idea clave 2", "Idea clave 3"] }
+  ],
   "questions": [
     { "type": "single_choice", "unit": "...", "level": 1, "prompt": "...", "options": ["...", "...", "...", "..."], "correctIndex": 2, "explanation": "..." },
     { "type": "multiple_choice", "unit": "...", "level": 2, "prompt": "...", "options": ["...", "...", "...", "..."], "correctIndices": [0, 3], "explanation": "..." },

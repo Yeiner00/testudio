@@ -13,6 +13,8 @@ import com.example.data.model.DeckLaunchResult
 import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
+import com.example.domain.CourseMap
+import com.example.domain.CourseMapState
 import com.example.domain.JsonDeckImporter
 import com.example.domain.SpacedRepetitionEngine
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +37,8 @@ data class DeckDetails(
     val deckDescription: String,
     val attemptCount: Int,
     val averagePercent: Int?,
-    val mostFailedQuestions: List<StudyQuestion>
+    val mostFailedQuestions: List<StudyQuestion>,
+    val courseMap: CourseMapState = CourseMapState()
 )
 
 @Immutable
@@ -74,11 +77,13 @@ class QuizRepository(
 
     fun observeDeckDetails(deckId: Long): Flow<DeckDetails> = combine(
         deckDao.observeDeck(deckId),
-        // Only questions that can rank as "most failed" are loaded and parsed, not the whole deck.
-        questionDao.observeFailedQuestionsForDeck(deckId, SpacedRepetitionEngine.MIN_ATTEMPTS_FOR_RANKING),
+        questionDao.observeQuestionsForDeck(deckId),
         studySessionDao.observeSessionsForDeck(deckId)
     ) { deck, questionEntities, sessions ->
-        val domainQuestions = questionEntities.map { it.toDomain() }
+        // Only questions that can rank as "most failed" get their payload parsed.
+        val domainQuestions = questionEntities
+            .filter { it.totalAttempts >= SpacedRepetitionEngine.MIN_ATTEMPTS_FOR_RANKING && it.wrongCount > 0 }
+            .map { it.toDomain() }
         val validSessions = sessions.filter { it.totalQuestions > 0 }
         val averagePercent = if (validSessions.isEmpty()) {
             null
@@ -91,7 +96,11 @@ class QuizRepository(
             deckDescription = deck?.description.orEmpty(),
             attemptCount = validSessions.size,
             averagePercent = averagePercent,
-            mostFailedQuestions = SpacedRepetitionEngine.rankMostFailedQuestions(domainQuestions)
+            mostFailedQuestions = SpacedRepetitionEngine.rankMostFailedQuestions(domainQuestions),
+            courseMap = CourseMap.build(
+                questions = questionEntities,
+                units = JsonDeckImporter.deserializeUnits(deck?.unitIntrosJson.orEmpty())
+            )
         )
     }.flowOn(Dispatchers.Default)
 
@@ -117,7 +126,8 @@ class QuizRepository(
                         title = deckData.title,
                         description = deckData.description,
                         createdAt = createdAt,
-                        questionLimit = 10
+                        questionLimit = 10,
+                        unitIntrosJson = JsonDeckImporter.serializeUnits(deckData.units)
                     )
                     deckEntity to { createdDeckId: Long ->
                         deckData.questions.map { q ->
@@ -195,6 +205,19 @@ class QuizRepository(
         deckDao.getDeckById(deckId)?.title.orEmpty()
     }
 
+    /** Introduction text per unit name of a deck (only units that have one). */
+    suspend fun getUnitIntros(deckId: Long): Map<String, String> = withContext(Dispatchers.IO) {
+        if (deckId <= 0L) return@withContext emptyMap()
+        val json = deckDao.getDeckById(deckId)?.unitIntrosJson.orEmpty()
+        JsonDeckImporter.deserializeUnits(json).associate { it.name to it.intro }
+    }
+
+    /** Units of a deck with at least one answered question. */
+    suspend fun getStartedUnits(deckId: Long): Set<String> = withContext(Dispatchers.IO) {
+        if (deckId <= 0L) return@withContext emptySet()
+        questionDao.getStartedUnits(deckId).map { it.trim() }.toSet()
+    }
+
     suspend fun exportDeckToJson(deckId: Long): Result<ExportedDeckFile> = runCatching {
         val (deck, entities) = withContext(Dispatchers.IO) {
             val d = deckDao.getDeckById(deckId)
@@ -208,7 +231,8 @@ class QuizRepository(
                 title = deck.title,
                 description = deck.description,
                 questions = domainQuestions,
-                group = deck.groupName
+                group = deck.groupName,
+                units = JsonDeckImporter.deserializeUnits(deck.unitIntrosJson)
             )
             ExportedDeckFile(
                 deckId = deckId,
@@ -228,7 +252,8 @@ class QuizRepository(
             description = parsed.description,
             createdAt = nowMillis,
             questionLimit = 10,
-            groupName = parsed.group
+            groupName = parsed.group,
+            unitIntrosJson = JsonDeckImporter.serializeUnits(parsed.units)
         )
         val deckId = withContext(Dispatchers.IO) {
             questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->

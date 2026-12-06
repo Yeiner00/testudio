@@ -6,7 +6,9 @@ import com.example.data.model.QuestionPayload
 import com.example.data.model.QuestionType
 import com.example.data.model.StudyQuestion
 import com.example.data.model.UserAnswer
+import com.example.domain.CourseMap
 import com.example.domain.DeckSearchEngine
+import com.example.domain.DeckUnit
 import com.example.domain.JsonDeckImporter
 import com.example.domain.QuizEvaluator
 import com.example.domain.SpacedRepetitionEngine
@@ -424,5 +426,96 @@ class NoctisCoreUnitTest {
         val message = JsonDeckImporter.parseDeck(missingAnswer).exceptionOrNull()?.message.orEmpty()
         assertTrue(message, message.contains("Pregunta #1"))
         assertTrue(message, message.contains("¿Capital de Francia?"))
+    }
+
+    @Test
+    fun unitIntrosAreReadAsTextOrListAndSkipEmptyOnes() {
+        val json = """
+            {"title": "X",
+             "units": [
+               {"name": "Uno", "intro": ["Idea A", " ", "Idea B"]},
+               {"nombre": "Dos", "intro": "Solo una idea"},
+               {"name": "Tres"},
+               {"name": "Uno", "intro": "Repetida"}
+             ],
+             "questions": [
+               {"type": "true_false", "unit": "Uno", "prompt": "p1", "correctAnswer": true},
+               {"type": "true_false", "unit": "Dos", "prompt": "p2", "correctAnswer": false}
+             ]}
+        """.trimIndent()
+        val parsed = JsonDeckImporter.parseDeck(json).getOrThrow()
+        assertEquals(listOf(DeckUnit("Uno", "Idea A\nIdea B"), DeckUnit("Dos", "Solo una idea")), parsed.units)
+
+        val notAList = """{"title": "X", "units": "Uno", "questions": [{"type": "true_false", "prompt": "p", "correctAnswer": true}]}"""
+        val message = JsonDeckImporter.parseDeck(notAList).exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains("\"units\""))
+    }
+
+    @Test
+    fun unitIntrosSurviveStorageAndExport() {
+        val units = listOf(DeckUnit("Organelos", "Idea 1\nIdea 2"), DeckUnit("Material genético", "Una sola"))
+        assertEquals(units, JsonDeckImporter.deserializeUnits(JsonDeckImporter.serializeUnits(units)))
+        assertEquals("", JsonDeckImporter.serializeUnits(emptyList()))
+        assertTrue(JsonDeckImporter.deserializeUnits("").isEmpty())
+        assertTrue(JsonDeckImporter.deserializeUnits("no es json").isEmpty())
+
+        val sample = JsonDeckImporter.parseDeck(JsonDeckImporter.SAMPLE_TEMPLATE_JSON).getOrThrow()
+        assertEquals(listOf("Organelos", "Material genético"), sample.units.map { it.name })
+        val questions = sample.questions.mapIndexed { index, q ->
+            StudyQuestion(
+                id = index + 1L, deckId = 1L, type = q.type, prompt = q.prompt,
+                payload = JsonDeckImporter.deserializePayload(q.type, q.payloadJson),
+                explanation = q.explanation, nextReviewAt = 0L, intervalMinutes = 0L, easeFactor = 2.5f,
+                repetitions = 0, lapses = 0, lastReviewedAt = null, lastResultCorrect = null,
+                unit = q.unit, level = q.level
+            )
+        }
+        val exported = JsonDeckImporter.exportDeckToJson(sample.title, sample.description, questions, units = sample.units)
+        assertEquals(sample.units, JsonDeckImporter.parseDeck(exported).getOrThrow().units)
+    }
+
+    @Test
+    fun courseMapFollowsTeachingOrderAndCountsProgress() {
+        val now = 1_000_000L
+        fun q(id: Long, unit: String, level: Int, attempts: Int = 0, lastCorrect: Boolean? = null, included: Boolean = true) =
+            QuestionEntity(
+                id = id, deckId = 1L, type = "true_false", prompt = "Q$id", payloadJson = "{}", explanation = "E",
+                nextReviewAt = now, unit = unit, level = level, totalAttempts = attempts,
+                lastResultCorrect = lastCorrect, repetitions = if (lastCorrect == true) 1 else 0,
+                lapses = if (lastCorrect == false) 1 else 0, isIncluded = included
+            )
+        val questions = listOf(
+            q(5, "Redes", 2),
+            q(1, "Bases", 1, attempts = 1, lastCorrect = true),
+            q(2, "Bases", 2, attempts = 2, lastCorrect = false),
+            q(3, "Bases", 3, attempts = 1, lastCorrect = true),
+            q(4, "Redes", 1, attempts = 1, lastCorrect = true),
+            q(6, "Excluida", 1, included = false)
+        )
+        val map = CourseMap.build(questions, listOf(DeckUnit("Redes", "Intro de redes")))
+
+        assertEquals(listOf("Bases", "Redes"), map.units.map { it.name })
+        val bases = map.units[0]
+        assertEquals(3, bases.total)
+        assertEquals(3, bases.seen)
+        assertEquals(2, bases.learned)
+        assertEquals(1, bases.toReinforce)
+        assertEquals(listOf(1, 2, 3), bases.levels.map { it.level })
+        assertEquals(listOf(1, 0, 1), bases.levels.map { it.learned })
+        assertEquals("", bases.intro)
+
+        val redes = map.units[1]
+        assertEquals(2, redes.total)
+        assertEquals(1, redes.seen)
+        assertEquals("Intro de redes", redes.intro)
+        // New questions come next from "Redes", the first unit not fully seen.
+        assertEquals(2, map.currentPosition)
+        assertTrue(map.hasIntros)
+
+        val allSeen = CourseMap.build(questions.filter { it.id != 5L }, emptyList())
+        assertEquals(null, allSeen.currentPosition)
+
+        val noUnits = CourseMap.build(listOf(q(1, "", 1)), emptyList())
+        assertTrue(noUnits.isEmpty)
     }
 }
