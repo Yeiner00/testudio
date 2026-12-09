@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.example.domain.JsonDeckImporter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +29,18 @@ class AiDeckWizardSmokeTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    /**
+     * The app database is a process-wide singleton that outlives this test, so the imported
+     * deck is removed again: other smoke tests expect only the two sample decks.
+     */
+    @After
+    fun deleteImportedDeck() = runBlocking {
+        val repository = (composeRule.activity.application as TestudioApplication).repository
+        repository.observeDecksWithStats().first()
+            .filter { it.title == IMPORTED_TITLE }
+            .forEach { repository.deleteDeck(it.id) }
+    }
 
     private fun waitForTag(tag: String) {
         composeRule.waitUntil(timeoutMillis = 15_000) {
@@ -55,7 +70,7 @@ class AiDeckWizardSmokeTest {
 
         // Step 2: paste the AI's answer, chat text included.
         waitForTag("wizard_answer_input")
-        val title = "Química orgánica desde IA"
+        val title = IMPORTED_TITLE
         val deckJson = JsonDeckImporter.SAMPLE_TEMPLATE_JSON.replace("\"Biología Celular\"", "\"$title\"")
         composeRule.onNodeWithTag("wizard_answer_input").performTextInput("Aquí tienes:\n```json\n$deckJson\n```")
         composeRule.onNodeWithTag("wizard_review_button").performScrollTo().performClick()
@@ -72,3 +87,5 @@ class AiDeckWizardSmokeTest {
         waitForText(title)
     }
 }
+
+private const val IMPORTED_TITLE = "Química orgánica desde IA"
