@@ -82,6 +82,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -146,6 +147,7 @@ fun LibraryScreen(
     var showImportSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
     var showAiWizard by remember { mutableStateOf(false) }
+    var showPasteSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }
@@ -431,11 +433,6 @@ fun LibraryScreen(
                 showImportSheet = false
             },
             onClearError = { viewModel.clearImportError() },
-            onImportRawJson = { raw ->
-                viewModel.importJson(raw) {
-                    showImportSheet = false
-                }
-            },
             onImportFiles = { files, readErrors ->
                 viewModel.importJsonFiles(files, readErrors) {
                     showImportSheet = false
@@ -446,25 +443,36 @@ fun LibraryScreen(
                 viewModel.clearImportError()
                 showImportSheet = false
                 showAiWizard = true
+            },
+            onOpenPaste = {
+                viewModel.clearImportError()
+                showImportSheet = false
+                showPasteSheet = true
             }
         )
     }
 
-    if (showAiWizard) {
-        AiDeckWizardSheet(
-            importError = uiState.importError,
-            isImporting = uiState.isImporting,
-            onDismiss = {
-                viewModel.clearImportError()
-                showAiWizard = false
-            },
-            onClearError = { viewModel.clearImportError() },
-            onImport = { raw ->
-                viewModel.importJson(raw) {
+    if (showAiWizard || showPasteSheet) {
+        val pasteOnly = showPasteSheet
+        key(pasteOnly) {
+            AiDeckWizardSheet(
+                importError = uiState.importError,
+                isImporting = uiState.isImporting,
+                pasteOnly = pasteOnly,
+                onDismiss = {
+                    viewModel.clearImportError()
                     showAiWizard = false
+                    showPasteSheet = false
+                },
+                onClearError = { viewModel.clearImportError() },
+                onImport = { raw ->
+                    viewModel.importJson(raw) {
+                        showAiWizard = false
+                        showPasteSheet = false
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     if (showGuideSheet) {

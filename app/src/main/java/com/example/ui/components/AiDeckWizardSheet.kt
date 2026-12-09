@@ -117,7 +117,9 @@ fun AiDeckWizardSheet(
     isImporting: Boolean,
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
-    onImport: (rawJson: String) -> Unit
+    onImport: (rawJson: String) -> Unit,
+    /** Skips the AI steps: the user pastes a deck JSON they already have, then reviews it. */
+    pasteOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -125,7 +127,7 @@ fun AiDeckWizardSheet(
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberFullHeightSheetState()
 
-    var step by rememberSaveable { mutableStateOf(STEP_TOPIC) }
+    var step by rememberSaveable { mutableStateOf(if (pasteOnly) STEP_AI else STEP_TOPIC) }
     var topic by rememberSaveable { mutableStateOf("") }
     var questionCount by rememberSaveable { mutableStateOf(DeckAuthoringGuide.DEFAULT_QUESTION_COUNT) }
     var material by rememberSaveable { mutableStateOf("") }
@@ -165,7 +167,7 @@ fun AiDeckWizardSheet(
     // On the AI step, each time the user comes back to the app, look for the deck they copied.
     // Clipboard reads are only allowed while the window has focus.
     LaunchedEffect(step) {
-        if (step != STEP_AI) return@LaunchedEffect
+        if (step != STEP_AI || pasteOnly) return@LaunchedEffect
         snapshotFlow { windowInfo.isWindowFocused }
             .filter { it }
             .collect {
@@ -205,7 +207,7 @@ fun AiDeckWizardSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            WizardHeader(step)
+            WizardHeader(step, pasteOnly)
 
             when (step) {
                 STEP_TOPIC -> TopicStep(
@@ -256,8 +258,13 @@ fun AiDeckWizardSheet(
                             }
                         }
                     },
+                    pasteOnly = pasteOnly,
                     onCopyPromptAgain = {
-                        copyText("Testudio IA", currentPrompt())
+                        if (pasteOnly) {
+                            copyText("Testudio JSON", JsonDeckImporter.SAMPLE_TEMPLATE_JSON)
+                        } else {
+                            copyText("Testudio IA", currentPrompt())
+                        }
                         promptCopied = true
                     },
                     onReview = {
@@ -291,22 +298,24 @@ fun AiDeckWizardSheet(
 }
 
 @Composable
-private fun WizardHeader(step: Int) {
+private fun WizardHeader(step: Int, pasteOnly: Boolean) {
+    val steps = if (pasteOnly) listOf(STEP_AI, STEP_REVIEW) else listOf(STEP_TOPIC, STEP_AI, STEP_REVIEW)
+    val position = steps.indexOf(step) + 1
     val stepName = stringResource(
         when (step) {
             STEP_TOPIC -> R.string.wizard_step_topic
-            STEP_AI -> R.string.wizard_step_ai
+            STEP_AI -> if (pasteOnly) R.string.paste_step_paste else R.string.wizard_step_ai
             else -> R.string.wizard_step_review
         }
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(R.string.wizard_title),
+            text = stringResource(if (pasteOnly) R.string.paste_sheet_title else R.string.wizard_title),
             style = MaterialTheme.typography.headlineSmall,
             color = InkPrimary
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (STEP_TOPIC..STEP_REVIEW).forEach { index ->
+            steps.forEach { index ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -317,7 +326,7 @@ private fun WizardHeader(step: Int) {
             }
         }
         Text(
-            text = stringResource(R.string.wizard_step_counter, step) + " · " + stepName,
+            text = stringResource(R.string.wizard_step_counter, position, steps.size) + " · " + stepName,
             style = MaterialTheme.typography.labelLarge,
             color = InkSecondary,
             modifier = Modifier.testTag("wizard_step_label")
@@ -427,11 +436,18 @@ private fun AiStep(
     onAnswerChange: (String) -> Unit,
     promptCopied: Boolean,
     onPaste: () -> Unit,
+    pasteOnly: Boolean,
     onCopyPromptAgain: () -> Unit,
     onReview: () -> Unit,
     onBack: () -> Unit
 ) {
-    Surface(
+    if (pasteOnly) {
+        Text(
+            text = stringResource(R.string.paste_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkSecondary
+        )
+    } else Surface(
         shape = MaterialTheme.shapes.medium,
         color = SurfaceMuted,
         border = BorderStroke(1.dp, HairlineBorder),
@@ -454,7 +470,7 @@ private fun AiStep(
         }
     }
 
-    val pasteLabel = stringResource(R.string.wizard_paste_label)
+    val pasteLabel = stringResource(if (pasteOnly) R.string.paste_label else R.string.wizard_paste_label)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = pasteLabel,
@@ -489,10 +505,21 @@ private fun AiStep(
         testTag = "wizard_review_button"
     )
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back), color = InkSecondary) }
+        if (pasteOnly) {
+            Spacer(modifier = Modifier.width(1.dp))
+        } else {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.action_back), color = InkSecondary) }
+        }
         TextButton(onClick = onCopyPromptAgain, modifier = Modifier.testTag("wizard_copy_again_button")) {
             Text(
-                text = stringResource(if (promptCopied) R.string.wizard_prompt_copied else R.string.action_resend_prompt),
+                text = stringResource(
+                    when {
+                        pasteOnly && promptCopied -> R.string.template_copied_inline
+                        pasteOnly -> R.string.action_copy_template
+                        promptCopied -> R.string.wizard_prompt_copied
+                        else -> R.string.action_resend_prompt
+                    }
+                ),
                 color = if (promptCopied) CorrectGreen else CobaltAccent
             )
         }

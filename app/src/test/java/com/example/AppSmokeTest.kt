@@ -1,6 +1,5 @@
 package com.example
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -8,6 +7,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,11 +41,19 @@ class AppSmokeTest {
         }
     }
 
+    @After
+    fun cleanUp() = clearSharedDatabase(composeRule.activity)
+
     @Test
     fun libraryQuizAndImportSheetWork() {
-        // Sample decks are seeded on first launch.
+        // Sample decks are seeded on first launch. The second card can fall below Robolectric's
+        // small screen (and then is not composed), so it is checked in the database instead.
         waitForText("Biología Celular")
-        composeRule.onNodeWithText("Fundamentos de Programación").assertIsDisplayed()
+        val titles = runBlocking {
+            (composeRule.activity.application as TestudioApplication).repository
+                .observeDecksWithStats().first().map { it.title }
+        }
+        assertTrue(titles.toString(), "Fundamentos de Programación" in titles)
 
         // Opening a deck starts a quiz with its 4 questions, after the first unit's intro. The
         // intro is not a question, so the counter names it instead of showing "1/4".

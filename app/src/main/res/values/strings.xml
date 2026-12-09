@@ -78,11 +78,7 @@
 
     <!-- Import & Guide -->
     <string name="import_sheet_title">Nuevo mazo</string>
-    <string name="import_from_file">Seleccionar archivos .json</string>
     <string name="import_from_file_desc">Elige uno o varios mazos guardados en tu dispositivo</string>
-    <string name="import_paste_label">O pega el contenido JSON aquí</string>
-    <string name="import_paste_hint">{\n  "title": "Mi mazo",\n  "questions": [ ... ]\n}</string>
-    <string name="action_import_text">Importar JSON pegado</string>
     <string name="action_view_json_example">Ver ejemplo y copiar JSON</string>
     <string name="guide_title">Guía y plantilla JSON</string>
     <string name="guide_intro">Un mazo funciona como un curso corto. Agrupa las preguntas en unidades (\"unit\") y marca cada una con su nivel (\"level\"): 1 concepto, 2 relación, 3 aplicación. La app enseña las preguntas nuevas en ese orden y mezcla repasos de lo anterior. Opcional: \"units\" con una introducción de 2 o 3 ideas clave por unidad, que se muestra antes de empezarla. Tipos: opción única, múltiple y verdadero/falso. Opcional: \"group\": \"Redes\" para meter el mazo en un grupo.</string>
@@ -96,12 +92,20 @@
     <string name="action_copy_error">Copiar error</string>
     <string name="import_error_copied">Error copiado</string>
     <string name="import_ai_entry_title">Crear mazo con IA</string>
-    <string name="import_ai_entry_desc">Escribe el tema y la app arma las instrucciones para ChatGPT, Claude o Gemini</string>
-    <string name="import_or_existing">¿Ya tienes el mazo?</string>
+    <string name="import_ai_entry_desc">Escribe un tema y la IA (ChatGPT, Gemini, Claude…) arma las preguntas</string>
+    <string name="new_deck_subtitle">¿Cómo quieres crearlo?</string>
+    <string name="new_deck_recommended">RECOMENDADO</string>
+    <string name="new_deck_file_title">Tengo un archivo</string>
+    <string name="new_deck_paste_title">Pegar o escribir JSON</string>
+    <string name="new_deck_paste_desc">Pega un mazo copiado o escríbelo a partir de la plantilla</string>
+    <string name="paste_sheet_title">Pegar JSON</string>
+    <string name="paste_step_paste">Pegar</string>
+    <string name="paste_label">JSON del mazo</string>
+    <string name="paste_hint">Pega aquí un mazo en formato JSON. Antes de guardarlo verás un resumen y los detalles por corregir. ¿Prefieres escribirlo tú? Copia la plantilla y edítala.</string>
 
     <!-- AI deck wizard -->
     <string name="wizard_title">Crear mazo con IA</string>
-    <string name="wizard_step_counter">Paso %1$d de 3</string>
+    <string name="wizard_step_counter">Paso %1$d de %2$d</string>
     <string name="wizard_step_topic">Tema</string>
     <string name="wizard_step_ai">Respuesta de la IA</string>
     <string name="wizard_step_review">Revisar</string>

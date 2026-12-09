@@ -10,8 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.example.domain.JsonDeckImporter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -30,17 +28,8 @@ class AiDeckWizardSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /**
-     * The app database is a process-wide singleton that outlives this test, so the imported
-     * deck is removed again: other smoke tests expect only the two sample decks.
-     */
     @After
-    fun deleteImportedDeck() = runBlocking {
-        val repository = (composeRule.activity.application as TestudioApplication).repository
-        repository.observeDecksWithStats().first()
-            .filter { it.title == IMPORTED_TITLE }
-            .forEach { repository.deleteDeck(it.id) }
-    }
+    fun cleanUp() = clearSharedDatabase(composeRule.activity)
 
     private fun waitForTag(tag: String) {
         composeRule.waitUntil(timeoutMillis = 15_000) {
@@ -52,6 +41,29 @@ class AiDeckWizardSmokeTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun pastedJsonIsReviewedBeforeImport() {
+        waitForTag("import_json_fab")
+        composeRule.onNodeWithTag("import_json_fab").performClick()
+        // The + sheet offers the three ways to make a deck.
+        waitForTag("open_paste_button")
+        composeRule.onNodeWithTag("open_ai_wizard_button").assertExists()
+        composeRule.onNodeWithTag("pick_json_file_button").assertExists()
+        composeRule.onNodeWithTag("open_paste_button").performClick()
+
+        waitForTag("wizard_answer_input")
+        val deckJson = JsonDeckImporter.SAMPLE_TEMPLATE_JSON.replace("\"Biología Celular\"", "\"$IMPORTED_TITLE\"")
+        composeRule.onNodeWithTag("wizard_answer_input").performTextInput(deckJson)
+        composeRule.onNodeWithTag("wizard_review_button").performScrollTo().performClick()
+
+        waitForTag("wizard_summary_card")
+        composeRule.onNodeWithTag("wizard_import_button").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("wizard_summary_card").fetchSemanticsNodes().isEmpty()
+        }
+        waitForText(IMPORTED_TITLE)
     }
 
     @Test
