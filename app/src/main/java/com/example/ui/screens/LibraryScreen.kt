@@ -114,6 +114,7 @@ import com.example.R
 import com.example.data.local.DeckWithStats
 import com.example.data.repository.GroupLayoutStore
 import com.example.domain.SpacedRepetitionEngine
+import com.example.ui.components.AiDeckWizardSheet
 import com.example.ui.components.ImportDeckModalSheet
 import com.example.ui.components.JsonGuideModalSheet
 import com.example.ui.theme.BackgroundPaper
@@ -144,6 +145,7 @@ fun LibraryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
+    var showAiWizard by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }
@@ -354,8 +356,8 @@ fun LibraryScreen(
                                         )
                                     } else {
                                         EmptyLibraryMinimalCard(
-                                            onImport = { showImportSheet = true },
-                                            onOpenGuide = { showGuideSheet = true }
+                                            onCreateWithAi = { showAiWizard = true },
+                                            onImport = { showImportSheet = true }
                                         )
                                     }
                                 }
@@ -439,7 +441,29 @@ fun LibraryScreen(
                     showImportSheet = false
                 }
             },
-            onOpenGuide = { showGuideSheet = true }
+            onOpenGuide = { showGuideSheet = true },
+            onOpenAiWizard = {
+                viewModel.clearImportError()
+                showImportSheet = false
+                showAiWizard = true
+            }
+        )
+    }
+
+    if (showAiWizard) {
+        AiDeckWizardSheet(
+            importError = uiState.importError,
+            isImporting = uiState.isImporting,
+            onDismiss = {
+                viewModel.clearImportError()
+                showAiWizard = false
+            },
+            onClearError = { viewModel.clearImportError() },
+            onImport = { raw ->
+                viewModel.importJson(raw) {
+                    showAiWizard = false
+                }
+            }
         )
     }
 
@@ -1163,8 +1187,8 @@ private fun EmptySearchResultsCard(
 
 @Composable
 private fun EmptyLibraryMinimalCard(
-    onImport: () -> Unit,
-    onOpenGuide: () -> Unit
+    onCreateWithAi: () -> Unit,
+    onImport: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -1205,7 +1229,7 @@ private fun EmptyLibraryMinimalCard(
                 textAlign = TextAlign.Center
             )
             Button(
-                onClick = onImport,
+                onClick = onCreateWithAi,
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = InkPrimary,
@@ -1214,21 +1238,21 @@ private fun EmptyLibraryMinimalCard(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .minimumInteractiveComponentSize()
-                    .testTag("empty_library_import_button")
+                    .testTag("empty_library_ai_button")
             ) {
                 Text(
-                    text = stringResource(R.string.action_import_json),
+                    text = stringResource(R.string.action_create_with_ai),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
             TextButton(
-                onClick = onOpenGuide,
+                onClick = onImport,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .testTag("empty_library_guide_button")
+                    .testTag("empty_library_import_button")
             ) {
                 Text(
-                    text = stringResource(R.string.action_view_json_example),
+                    text = stringResource(R.string.action_import_json),
                     style = MaterialTheme.typography.labelLarge,
                     color = CobaltAccent
                 )

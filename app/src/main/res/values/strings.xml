@@ -21,7 +21,7 @@
     <string name="action_clear_search">Limpiar búsqueda</string>
     <string name="action_import_json">Importar JSON</string>
     <string name="empty_library_title">Sin mazos todavía</string>
-    <string name="empty_library_subtitle">Importa un mazo en formato JSON, o copia la plantilla para escribir el tuyo.</string>
+    <string name="empty_library_subtitle">Crea uno con IA a partir de un tema, o importa un mazo en formato JSON.</string>
     <string name="deck_menu_description">Opciones del mazo</string>
     <string name="menu_question_count">Preguntas: %1$d</string>
     <string name="menu_edit_deck">Editar</string>
@@ -77,7 +77,7 @@
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
 
     <!-- Import & Guide -->
-    <string name="import_sheet_title">Importar mazo JSON</string>
+    <string name="import_sheet_title">Nuevo mazo</string>
     <string name="import_from_file">Seleccionar archivos .json</string>
     <string name="import_from_file_desc">Elige uno o varios mazos guardados en tu dispositivo</string>
     <string name="import_paste_label">O pega el contenido JSON aquí</string>
@@ -95,6 +95,56 @@
     <string name="template_copied_inline">¡Plantilla copiada!</string>
     <string name="action_copy_error">Copiar error</string>
     <string name="import_error_copied">Error copiado</string>
+    <string name="import_ai_entry_title">Crear mazo con IA</string>
+    <string name="import_ai_entry_desc">Escribe el tema y la app arma las instrucciones para ChatGPT, Claude o Gemini</string>
+    <string name="import_or_existing">¿Ya tienes el mazo?</string>
+
+    <!-- AI deck wizard -->
+    <string name="wizard_title">Crear mazo con IA</string>
+    <string name="wizard_step_counter">Paso %1$d de 3</string>
+    <string name="wizard_step_topic">Tema</string>
+    <string name="wizard_step_ai">Respuesta de la IA</string>
+    <string name="wizard_step_review">Revisar</string>
+    <string name="wizard_topic_label">¿Qué quieres estudiar?</string>
+    <string name="wizard_topic_placeholder">Ej.: Subredes IPv4, Ciclo de Krebs, Ley de Ohm</string>
+    <string name="wizard_count_label">Cantidad de preguntas</string>
+    <string name="wizard_material_toggle">Agregar apuntes (opcional)</string>
+    <string name="wizard_material_label">Apuntes o texto base</string>
+    <string name="wizard_material_placeholder">Pega aquí tus apuntes para que las preguntas salgan de ellos</string>
+    <string name="wizard_send_hint">Se copian las instrucciones y se abre el menú de compartir: elige tu app de IA. Si la usas en el navegador, solo pega.</string>
+    <string name="action_send_to_ai">Enviar a la IA</string>
+    <string name="action_copy_only">Solo copiar</string>
+    <string name="wizard_share_chooser">Enviar instrucciones a…</string>
+    <string name="wizard_prompt_copied">Instrucciones copiadas</string>
+    <string name="wizard_ai_steps_title">Cuando la IA termine</string>
+    <string name="wizard_ai_step_1">1. Copia su respuesta completa (el botón Copiar del chat).</string>
+    <string name="wizard_ai_step_2">2. Vuelve a Testudio: el mazo se detecta solo.</string>
+    <string name="wizard_waiting_clipboard">Esperando un mazo en el portapapeles…</string>
+    <string name="wizard_paste_label">O pega la respuesta aquí</string>
+    <string name="action_paste_clipboard">Pegar</string>
+    <string name="action_review_deck">Revisar mazo</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_resend_prompt">Copiar instrucciones otra vez</string>
+    <string name="wizard_from_clipboard">Tomado del portapapeles</string>
+    <string name="wizard_review_units">%1$d unidades</string>
+    <string name="wizard_review_units_intro">%1$d unidades · %2$d con introducción</string>
+    <string name="wizard_review_levels_title">Niveles</string>
+    <string name="wizard_review_types_title">Tipos</string>
+    <string name="wizard_review_group">Grupo: %1$s</string>
+    <string name="wizard_review_ok">Cumple las reglas para que las respuestas no se adivinen.</string>
+    <plurals name="wizard_review_warnings_title">
+        <item quantity="one">1 detalle por mejorar</item>
+        <item quantity="many">%d detalles por mejorar</item>
+        <item quantity="other">%d detalles por mejorar</item>
+    </plurals>
+    <string name="wizard_review_warnings_hint">Puedes importarlo igual, o pedirle a la IA que lo corrija.</string>
+    <string name="wizard_review_error_title">La respuesta no es un mazo válido</string>
+    <string name="wizard_review_error_hint">Copia el pedido de corrección, pégalo en el mismo chat y vuelve con la nueva respuesta.</string>
+    <string name="action_copy_fix_request">Copiar pedido de corrección</string>
+    <string name="fix_request_copied">Pedido copiado: pégalo en el chat de la IA</string>
+    <string name="action_import_deck">Importar mazo</string>
+    <string name="action_paste_again">Pegar otra respuesta</string>
+    <string name="action_create_with_ai">Crear con IA</string>
 
     <!-- Edit Deck / Question Selection -->
     <string name="edit_deck_title">Editar mazo</string>

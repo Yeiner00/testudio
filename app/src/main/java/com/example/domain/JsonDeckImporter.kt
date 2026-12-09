@@ -452,11 +452,26 @@ object JsonDeckImporter {
         }
     }
 
-    /** AI chats often wrap the JSON in a ```json … ``` Markdown block; accept it as-is. */
+    /**
+     * AI chats often wrap the JSON in a ```json … ``` Markdown block, sometimes with a line of
+     * text before or after it ("Aquí tienes tu mazo:"). Returns just the JSON part; text that
+     * already starts with { is returned as-is.
+     */
     internal fun stripMarkdownFence(text: String): String {
-        if (!text.startsWith("```")) return text
-        val withoutOpening = text.substringAfter('\n', missingDelimiterValue = "")
-        return withoutOpening.trimEnd().removeSuffix("```").trim()
+        if (text.startsWith("{")) return text
+        val fenceStart = text.indexOf("```")
+        if (fenceStart >= 0) {
+            val afterOpening = text.indexOf('\n', fenceStart)
+            if (afterOpening >= 0) {
+                val fenceEnd = text.indexOf("```", afterOpening)
+                val body = if (fenceEnd >= 0) text.substring(afterOpening + 1, fenceEnd) else text.substring(afterOpening + 1)
+                return body.trim()
+            }
+        }
+        // Loose text around a bare object: keep from the first { to the last }.
+        val open = text.indexOf('{')
+        val close = text.lastIndexOf('}')
+        return if (open > 0 && close > open) text.substring(open, close + 1) else text
     }
 
     private fun firstNonBlankString(map: Map<String, Any?>, vararg keys: String): String? {

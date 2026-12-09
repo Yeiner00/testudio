@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -71,6 +72,8 @@ import com.example.ui.screens.JsonFileContent
 import com.example.ui.screens.JsonFileError
 import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.CobaltBorder
+import com.example.ui.theme.CobaltSoft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,7 +110,8 @@ fun ImportDeckModalSheet(
     onClearError: () -> Unit,
     onImportRawJson: (String) -> Unit,
     onImportFiles: (files: List<JsonFileContent>, readErrors: List<JsonFileError>) -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenAiWizard: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -160,6 +164,50 @@ fun ImportDeckModalSheet(
                 text = stringResource(R.string.import_sheet_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = InkPrimary
+            )
+
+            Surface(
+                onClick = onOpenAiWizard,
+                enabled = !isImporting,
+                shape = MaterialTheme.shapes.medium,
+                color = CobaltSoft,
+                border = BorderStroke(1.dp, CobaltBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("open_ai_wizard_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = CobaltAccent,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.import_ai_entry_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.import_ai_entry_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.import_or_existing),
+                style = MaterialTheme.typography.labelLarge,
+                color = InkSecondary,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             Surface(
@@ -465,7 +513,7 @@ fun JsonGuideModalSheet(
  * to fix the deck file. The text is also selectable.
  */
 @Composable
-private fun ImportErrorCard(error: String) {
+internal fun ImportErrorCard(error: String) {
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -539,7 +587,7 @@ private fun ImportErrorCard(error: String) {
 /** Sheet that opens fully expanded and skips the half-open state. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberFullHeightSheetState(): SheetState = rememberBottomSheetState(
+internal fun rememberFullHeightSheetState(): SheetState = rememberBottomSheetState(
     initialValue = SheetValue.Hidden,
     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
 )
