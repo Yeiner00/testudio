@@ -69,20 +69,14 @@ object JsonDeckImporter {
         require(trimmed.isNotEmpty()) { "El archivo JSON está vacío." }
 
         val root = try {
-            mapAdapter.fromJson(trimmed)
-        } catch (e: JsonEncodingException) {
-            throw IllegalArgumentException(describeSyntaxError(e), e)
-        } catch (e: JsonDataException) {
-            throw IllegalArgumentException(
-                "La raíz del JSON debe ser un objeto { \"title\": ..., \"questions\": [...] }. Detalle: ${e.message}",
-                e
-            )
-        } catch (e: java.io.EOFException) {
-            throw IllegalArgumentException(
-                "El JSON termina antes de tiempo: faltan llaves } o corchetes ] de cierre.",
-                e
-            )
-        } ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
+            readRoot(trimmed, lenient = false)
+        } catch (e: IllegalArgumentException) {
+            // Text copied from a chat's rendered answer (not its code block) often carries
+            // invisible spaces, typographic quotes or trailing commas. Retry once with those
+            // repaired; if that still fails, report the original error.
+            val repaired = repairCopiedJson(trimmed)
+            runCatching { readRoot(repaired, lenient = true) }.getOrNull() ?: throw e
+        }
 
         val title = firstNonBlankString(root, "title", "titulo", "name")
             ?: throw IllegalArgumentException("Falta el campo obligatorio \"title\" del mazo.")
@@ -119,6 +113,45 @@ object JsonDeckImporter {
             group = group,
             units = parseUnits(root["units"] ?: root["unidades"])
         )
+    }
+
+    private fun readRoot(text: String, lenient: Boolean): Map<String, Any?> = try {
+        (if (lenient) mapAdapter.lenient() else mapAdapter).fromJson(text)
+    } catch (e: JsonEncodingException) {
+        throw IllegalArgumentException(describeSyntaxError(e), e)
+    } catch (e: JsonDataException) {
+        throw IllegalArgumentException(
+            "La raíz del JSON debe ser un objeto { \"title\": ..., \"questions\": [...] }. Detalle: ${e.message}",
+            e
+        )
+    } catch (e: java.io.EOFException) {
+        throw IllegalArgumentException(
+            "El JSON termina antes de tiempo: faltan llaves } o corchetes ] de cierre.",
+            e
+        )
+    } ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
+
+    /**
+     * Undoes what copying a rendered chat message does to JSON: non-breaking and zero-width
+     * spaces become plain spaces, typographic double quotes become " when the text has more
+     * of them than straight ones (the app converted them all), and trailing commas before ]
+     * or } are dropped. Only used as a second attempt, after the text failed as-is.
+     */
+    internal fun repairCopiedJson(text: String): String {
+        var result = text
+            .replace(' ', ' ')
+            .replace(' ', ' ')
+            .replace(' ', ' ')
+            .replace("​", "")
+            .replace("‌", "")
+            .replace("‍", "")
+            .replace("﻿", "")
+        val curly = result.count { it == '“' || it == '”' || it == '„' }
+        val straight = result.count { it == '"' }
+        if (curly > straight) {
+            result = result.replace('“', '"').replace('”', '"').replace('„', '"')
+        }
+        return result.replace(Regex(""",(\s*[\]}])"""), "$1")
     }
 
     /**

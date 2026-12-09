@@ -87,7 +87,7 @@
     <string name="guide_title">Guía y plantilla JSON</string>
     <string name="guide_intro">Un mazo funciona como un curso corto. Agrupa las preguntas en unidades (\"unit\") y marca cada una con su nivel (\"level\"): 1 concepto, 2 relación, 3 aplicación. La app enseña las preguntas nuevas en ese orden y mezcla repasos de lo anterior. Opcional: \"units\" con una introducción de 2 o 3 ideas clave por unidad, que se muestra antes de empezarla. Tipos: opción única, múltiple y verdadero/falso. Opcional: \"group\": \"Redes\" para meter el mazo en un grupo.</string>
     <string name="guide_ai_title">Crear un mazo con IA</string>
-    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. Incluyen las reglas para que la respuesta correcta no se adivine por su largo ni por su forma.</string>
+    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. La IA responde con el mazo en un recuadro de código: cópialo con su botón \"Copiar código\" y pégalo en Importar.</string>
     <string name="action_copy_ai_prompt">Copiar instrucciones para IA</string>
     <string name="ai_prompt_copied_inline">¡Instrucciones copiadas!</string>
     <string name="action_copy_template">Copiar plantilla</string>
@@ -117,7 +117,7 @@
     <string name="wizard_share_chooser">Enviar instrucciones a…</string>
     <string name="wizard_prompt_copied">Instrucciones copiadas</string>
     <string name="wizard_ai_steps_title">Cuando la IA termine</string>
-    <string name="wizard_ai_step_1">1. Copia su respuesta completa (el botón Copiar del chat).</string>
+    <string name="wizard_ai_step_1">1. En la respuesta, toca \"Copiar código\" en el recuadro del JSON. No copies el mensaje entero: se pierde el formato.</string>
     <string name="wizard_ai_step_2">2. Vuelve a Testudio: el mazo se detecta solo.</string>
     <string name="wizard_waiting_clipboard">Esperando un mazo en el portapapeles…</string>
     <string name="wizard_paste_label">O pega la respuesta aquí</string>

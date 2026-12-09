@@ -66,6 +66,30 @@ class DeckReviewTest {
     }
 
     @Test
+    fun repairsJsonCopiedFromARenderedChatMessage() {
+        val sample = JsonDeckImporter.SAMPLE_TEMPLATE_JSON
+        // Non-breaking spaces as indentation, as chat apps copy them.
+        val nbsp = sample.replace("  ", "  ").replace(": [", ": [")
+        assertEquals("Biología Celular", JsonDeckImporter.parseDeck(nbsp).getOrThrow().title)
+        // Every straight quote turned typographic.
+        var opening = true
+        val curly = sample.map { c ->
+            if (c == '"') (if (opening) '“' else '”').also { opening = !opening } else c
+        }.joinToString("")
+        assertEquals(4, JsonDeckImporter.parseDeck(curly).getOrThrow().questions.size)
+        // Trailing commas.
+        val trailing = sample.replace("\"Lisosoma\"\n      ]", "\"Lisosoma\",\n      ]")
+        assertEquals(4, JsonDeckImporter.parseDeck(trailing).getOrThrow().questions.size)
+        // Real damage still reports the original error.
+        assertTrue(JsonDeckImporter.parseDeck(sample.replace("\"questions\"", "questions: :")).isFailure)
+    }
+
+    @Test
+    fun promptAsksForASingleCodeBlock() {
+        assertTrue(DeckAuthoringGuide.buildPrompt("Redes", 40).contains("UN SOLO bloque de código"))
+    }
+
+    @Test
     fun copiedPromptIsNotMistakenForADeck() {
         assertFalse(looksLikeDeckJson(DeckAuthoringGuide.buildPrompt("Redes", 40)))
         assertFalse(looksLikeDeckJson("hola"))

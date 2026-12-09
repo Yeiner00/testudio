@@ -40,7 +40,7 @@ MATERIAL DE APOYO (opcional): [pega aquí apuntes o un texto base]
     fun buildFixPrompt(problems: List<String>): String = buildString {
         append("El JSON que me diste para Testudio tiene estos problemas:\n")
         problems.forEach { append("- ").append(it).append('\n') }
-        append("\nCorrígelos siguiendo las mismas reglas de antes y responde solo con el JSON completo corregido, sin texto antes ni después.")
+        append("\nCorrígelos siguiendo las mismas reglas de antes y responde solo con el JSON completo corregido, dentro de un único bloque de código ```json.")
     }
 
     private fun promptBody(): String = """
@@ -83,7 +83,7 @@ PRECISIÓN
 No inventes datos, cifras, leyes ni artículos. Si no estás seguro de un dato, no hagas esa pregunta.
 
 FORMATO DE SALIDA
-Responde solo con JSON válido, sin texto antes ni después:
+Entrega el mazo como JSON válido dentro de UN SOLO bloque de código que empiece con ```json y termine con ```, para que se pueda copiar con el botón "Copiar código" del chat. No escribas nada fuera del bloque y no lo dividas en varios bloques. Usa solo comillas rectas ("), sin comentarios ni comas sobrantes. Estructura:
 {
   "title": "...",
   "description": "Una frase con lo que cubre el curso",
