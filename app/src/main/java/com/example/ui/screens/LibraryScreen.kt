@@ -236,22 +236,22 @@ fun LibraryScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
                 ) {
-                    // Height matches the wordmark + tagline block so both sit on the same top/bottom lines.
+                    // The book is decorative. Only the wordmark announces the app name.
                     Image(
-                        painter = painterResource(id = R.drawable.ic_testudio_mark),
-                        contentDescription = stringResource(R.string.app_name),
+                        painter = painterResource(id = R.drawable.testudio_book),
+                        contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.height(52.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Image(
-                            painter = painterResource(id = R.drawable.testudio_wordmark),
+                            painter = painterResource(id = R.drawable.testudio_name),
                             contentDescription = stringResource(R.string.library_title),
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.height(30.dp)
                         )
                         Text(
                             text = stringResource(R.string.library_tagline),
