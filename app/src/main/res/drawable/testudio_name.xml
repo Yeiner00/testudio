@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="152dp"
+    android:height="30dp"
+    android:viewportWidth="542"
+    android:viewportHeight="107">
+    <!-- Testudio. The dot echoes the angle of the study card. -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M0,8 H76 V26 H48 V105 H28 V26 H0 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:fillType="evenOdd"
+        android:pathData="M136,75 H83 C85,85 92,91 103,91 Q115,91 122,82 L135,91 Q124,107 102,107 C79,107 63,91 63,69 C63,47 79,31 101,31 C124,31 140,49 136,75 Z M83,61 H118 C116,52 110,47 101,47 Q87,47 83,61 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M146,53 C146,40 158,31 175,31 Q194,31 204,46 L190,55 Q184,46 174,46 C168,46 165,49 165,52 C165,63 205,56 205,83 C205,98 192,107 174,107 Q152,107 142,90 L156,81 Q163,92 175,92 C182,92 186,89 186,85 C186,74 146,81 146,53 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M219,14 H238 V33 H255 V50 H238 V78 Q238,90 255,87 V104 Q219,111 219,79 V50 H208 V33 H219 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M266,33 H285 V73 Q285,90 300,90 Q316,90 316,71 V33 H335 V105 H317 V96 Q310,107 295,107 Q266,107 266,75 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:fillType="evenOdd"
+        android:pathData="M403,5 H422 V105 H404 V96 Q396,107 380,107 C360,107 345,90 345,69 C345,48 360,31 380,31 Q395,31 403,41 Z M365,69 C365,81 373,90 384,90 C396,90 404,81 404,69 C404,57 396,48 384,48 C373,48 365,57 365,69 Z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M436,33 H455 V105 H436 Z" />
+    <group android:pivotX="445.5" android:pivotY="12" android:rotation="9">
+        <path
+            android:fillColor="#47B9FF"
+            android:pathData="M440,1 H451 Q456.5,1 456.5,6.5 V17.5 Q456.5,23 451,23 H440 Q434.5,23 434.5,17.5 V6.5 Q434.5,1 440,1 Z" />
+    </group>
+    <path
+        android:fillColor="#F8FAFC"
+        android:fillType="evenOdd"
+        android:pathData="M465,69 C465,47 481,31 503,31 C525,31 541,47 541,69 C541,91 525,107 503,107 C481,107 465,91 465,69 Z M484,69 C484,81 492,90 503,90 C514,90 522,81 522,69 C522,57 514,48 503,48 C492,48 484,57 484,69 Z" />
+</vector>

@@ -5,8 +5,11 @@
     <string name="library_title">Testudio</string>
     <string name="library_tagline">Repasa, practica.</string>
     <string name="section_my_decks">Mis mazos</string>
-    <string name="section_count_single">1 elemento</string>
-    <string name="section_count_plural">%1$d elementos</string>
+    <plurals name="decks_count">
+        <item quantity="one">%d mazo</item>
+        <item quantity="many">%d mazos</item>
+        <item quantity="other">%d mazos</item>
+    </plurals>
     <string name="deck_questions_single">1 pregunta</string>
     <string name="deck_questions_plural">%1$d preguntas</string>
     <string name="deck_last_completed_never">Sin realizar</string>
@@ -21,7 +24,7 @@
     <string name="action_clear_search">Limpiar búsqueda</string>
     <string name="action_import_json">Importar JSON</string>
     <string name="empty_library_title">Sin mazos todavía</string>
-    <string name="empty_library_subtitle">Importa un mazo en formato JSON, o copia la plantilla para escribir el tuyo.</string>
+    <string name="empty_library_subtitle">Crea uno con IA a partir de un tema, o importa un mazo en formato JSON.</string>
     <string name="deck_menu_description">Opciones del mazo</string>
     <string name="menu_question_count">Preguntas: %1$d</string>
     <string name="menu_edit_deck">Editar</string>
@@ -77,17 +80,13 @@
     <string name="no_active_questions_message">Este mazo no tiene preguntas activas. Actívalas desde Editar.</string>
 
     <!-- Import & Guide -->
-    <string name="import_sheet_title">Importar mazo JSON</string>
-    <string name="import_from_file">Seleccionar archivos .json</string>
+    <string name="import_sheet_title">Nuevo mazo</string>
     <string name="import_from_file_desc">Elige uno o varios mazos guardados en tu dispositivo</string>
-    <string name="import_paste_label">O pega el contenido JSON aquí</string>
-    <string name="import_paste_hint">{\n  "title": "Mi mazo",\n  "questions": [ ... ]\n}</string>
-    <string name="action_import_text">Importar JSON pegado</string>
     <string name="action_view_json_example">Ver ejemplo y copiar JSON</string>
     <string name="guide_title">Guía y plantilla JSON</string>
     <string name="guide_intro">Un mazo funciona como un curso corto. Agrupa las preguntas en unidades (\"unit\") y marca cada una con su nivel (\"level\"): 1 concepto, 2 relación, 3 aplicación. La app enseña las preguntas nuevas en ese orden y mezcla repasos de lo anterior. Opcional: \"units\" con una introducción de 2 o 3 ideas clave por unidad, que se muestra antes de empezarla. Tipos: opción única, múltiple y verdadero/falso. Opcional: \"group\": \"Redes\" para meter el mazo en un grupo.</string>
     <string name="guide_ai_title">Crear un mazo con IA</string>
-    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. Incluyen las reglas para que la respuesta correcta no se adivine por su largo ni por su forma.</string>
+    <string name="guide_ai_body">Copia estas instrucciones, pégalas en ChatGPT, Claude u otra IA y completa el tema al final. La IA responde con el mazo en un recuadro de código: cópialo con su botón \"Copiar código\" y pégalo en Importar.</string>
     <string name="action_copy_ai_prompt">Copiar instrucciones para IA</string>
     <string name="ai_prompt_copied_inline">¡Instrucciones copiadas!</string>
     <string name="action_copy_template">Copiar plantilla</string>
@@ -95,6 +94,64 @@
     <string name="template_copied_inline">¡Plantilla copiada!</string>
     <string name="action_copy_error">Copiar error</string>
     <string name="import_error_copied">Error copiado</string>
+    <string name="import_ai_entry_title">Crear mazo con IA</string>
+    <string name="import_ai_entry_desc">Escribe un tema y la IA (ChatGPT, Gemini, Claude…) arma las preguntas</string>
+    <string name="new_deck_subtitle">¿Cómo quieres crearlo?</string>
+    <string name="new_deck_recommended">RECOMENDADO</string>
+    <string name="new_deck_file_title">Tengo un archivo</string>
+    <string name="new_deck_paste_title">Pegar o escribir JSON</string>
+    <string name="new_deck_paste_desc">Pega un mazo copiado o escríbelo a partir de la plantilla</string>
+    <string name="paste_sheet_title">Pegar JSON</string>
+    <string name="paste_step_paste">Pegar</string>
+    <string name="paste_label">JSON del mazo</string>
+    <string name="paste_hint">Pega aquí un mazo en formato JSON. Antes de guardarlo verás un resumen y los detalles por corregir. ¿Prefieres escribirlo tú? Copia la plantilla y edítala.</string>
+
+    <!-- AI deck wizard -->
+    <string name="wizard_title">Crear mazo con IA</string>
+    <string name="wizard_step_counter">Paso %1$d de %2$d</string>
+    <string name="wizard_step_topic">Tema</string>
+    <string name="wizard_step_ai">Respuesta de la IA</string>
+    <string name="wizard_step_review">Revisar</string>
+    <string name="wizard_topic_label">¿Qué quieres estudiar?</string>
+    <string name="wizard_topic_placeholder">Ej.: Subredes IPv4, Ciclo de Krebs, Ley de Ohm</string>
+    <string name="wizard_count_label">Cantidad de preguntas</string>
+    <string name="wizard_material_toggle">Agregar apuntes (opcional)</string>
+    <string name="wizard_material_label">Apuntes o texto base</string>
+    <string name="wizard_material_placeholder">Pega aquí tus apuntes para que las preguntas salgan de ellos</string>
+    <string name="wizard_send_hint">Se copian las instrucciones y se abre el menú de compartir: elige tu app de IA. Si la usas en el navegador, solo pega.</string>
+    <string name="action_send_to_ai">Enviar a la IA</string>
+    <string name="action_copy_only">Solo copiar</string>
+    <string name="wizard_share_chooser">Enviar instrucciones a…</string>
+    <string name="wizard_prompt_copied">Instrucciones copiadas</string>
+    <string name="wizard_ai_steps_title">Cuando la IA termine</string>
+    <string name="wizard_ai_step_1">1. En la respuesta, toca \"Copiar código\" en el recuadro del JSON. No copies el mensaje entero: se pierde el formato.</string>
+    <string name="wizard_ai_step_2">2. Vuelve a Testudio: el mazo se detecta solo.</string>
+    <string name="wizard_waiting_clipboard">Esperando un mazo en el portapapeles…</string>
+    <string name="wizard_paste_label">O pega la respuesta aquí</string>
+    <string name="action_paste_clipboard">Pegar</string>
+    <string name="action_review_deck">Revisar mazo</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_resend_prompt">Copiar instrucciones otra vez</string>
+    <string name="wizard_from_clipboard">Tomado del portapapeles</string>
+    <string name="wizard_review_units">%1$d unidades</string>
+    <string name="wizard_review_units_intro">%1$d unidades · %2$d con introducción</string>
+    <string name="wizard_review_levels_title">Niveles</string>
+    <string name="wizard_review_types_title">Tipos</string>
+    <string name="wizard_review_group">Grupo: %1$s</string>
+    <string name="wizard_review_ok">Cumple las reglas para que las respuestas no se adivinen.</string>
+    <plurals name="wizard_review_warnings_title">
+        <item quantity="one">1 detalle por mejorar</item>
+        <item quantity="many">%d detalles por mejorar</item>
+        <item quantity="other">%d detalles por mejorar</item>
+    </plurals>
+    <string name="wizard_review_warnings_hint">Puedes importarlo igual, o pedirle a la IA que lo corrija.</string>
+    <string name="wizard_review_error_title">La respuesta no es un mazo válido</string>
+    <string name="wizard_review_error_hint">Copia el pedido de corrección, pégalo en el mismo chat y vuelve con la nueva respuesta.</string>
+    <string name="action_copy_fix_request">Copiar pedido de corrección</string>
+    <string name="fix_request_copied">Pedido copiado: pégalo en el chat de la IA</string>
+    <string name="action_import_deck">Importar mazo</string>
+    <string name="action_paste_again">Pegar otra respuesta</string>
+    <string name="action_create_with_ai">Crear con IA</string>
 
     <!-- Edit Deck / Question Selection -->
     <string name="edit_deck_title">Editar mazo</string>
@@ -107,11 +164,11 @@
     <string name="filter_type_all_label">Tipo: Todos</string>
     <string name="type_single">Opción única</string>
     <string name="type_multiple">Múltiple</string>
-    <string name="type_multiple_with_count">Múltiple · marque %1$d</string>
-    <string name="type_true_false">Falso / Verdadero</string>
-    <string name="type_matching">Asocie</string>
-    <string name="action_select_all">Marcar todo</string>
-    <string name="action_deselect_all">Desmarcar todo</string>
+    <string name="type_multiple_with_count">Múltiple · marca %1$d</string>
+    <string name="type_true_false">Verdadero / Falso</string>
+    <string name="type_matching">Asocia</string>
+    <string name="action_activate_all">Activar todo</string>
+    <string name="action_deactivate_all">Desactivar todo</string>
     <string name="action_reset_cooldowns">Reiniciar esperas</string>
     <string name="reset_cooldowns_title">¿Reiniciar esperas?</string>
     <string name="reset_cooldowns_message">Todas las preguntas de este mazo quedarán disponibles ahora. Se pierde la espera programada de cada una; su intervalo y su historial se conservan.</string>
@@ -131,12 +188,15 @@
     <string name="flagged_empty_title">Sin preguntas marcadas</string>
     <string name="flagged_empty_subtitle">Toca el ícono de bandera en cualquier pregunta de este mazo durante un quiz para guardarla aquí y repasarla después.</string>
     <string name="flagged_answer_label">Respuesta:</string>
-    <string name="badge_flagged_question">Marcada</string>
 
     <!-- Deck Details & Most Failed -->
     <string name="details_title">Detalles</string>
     <string name="details_average_label">Promedio de notas</string>
-    <string name="details_attempts_count">%1$d intentos completados</string>
+    <plurals name="details_attempts_count">
+        <item quantity="one">%d intento completado</item>
+        <item quantity="many">%d intentos completados</item>
+        <item quantity="other">%d intentos completados</item>
+    </plurals>
     <string name="details_no_attempts">Sin intentos aún</string>
     <string name="details_most_failed_title">Preguntas más falladas</string>
     <string name="details_not_enough_data">Aún no hay suficientes datos</string>
@@ -162,7 +222,6 @@
     <string name="feedback_status_correct">Correcta</string>
     <string name="feedback_status_wrong">Incorrecta</string>
     <string name="feedback_status_dont_know">No lo sabías</string>
-    <string name="feedback_correct_answer_label">Respuesta correcta</string>
     <string name="action_dont_know">No sé</string>
     <string name="action_dont_know_description">No sé la respuesta: mostrarla y contarla como fallo</string>
     <string name="action_reveal_reviewed_answer">Ver respuesta</string>
@@ -178,12 +237,17 @@
     <string name="a11y_option_missed">Respuesta correcta, faltó marcarla</string>
     <string name="a11y_option_chosen_correct">Tu elección, correcta</string>
     <string name="a11y_option_chosen_wrong">Tu elección, incorrecta</string>
+    <string name="a11y_feedback_with_answer">%1$s. Respuesta correcta: %2$s</string>
     <string name="a11y_matching_selected">Seleccionado. Toca su correspondencia en la columna derecha</string>
     <string name="a11y_matching_paired">Emparejado con %1$s</string>
     <string name="a11y_matching_paired_correct">Emparejado con %1$s, correcto</string>
     <string name="a11y_matching_paired_wrong">Emparejado con %1$s, incorrecto</string>
     <string name="a11y_matching_unpaired">Sin emparejar</string>
     <string name="a11y_quiz_progress">Pregunta %1$d de %2$d</string>
+    <string name="a11y_quiz_progress_intro">Introducción de unidad</string>
+    <string name="a11y_quiz_progress_retry">Inicio del repaso de errores</string>
+    <string name="quiz_counter_intro">Intro</string>
+    <string name="quiz_counter_retry">Repaso</string>
 
     <!-- Summary -->
     <string name="summary_title">Resumen de práctica</string>
@@ -220,7 +284,7 @@
     <string name="details_course_hint_intros">Las preguntas nuevas llegan en este orden, con repasos de lo anterior. Toca una unidad para leer su introducción.</string>
     <string name="details_course_done">Ya viste todo el curso. Ahora las sesiones repasan lo aprendido y refuerzan lo fallado.</string>
     <string name="details_course_current">Aquí vas</string>
-    <string name="details_unit_learned">%1$d/%2$d aprendidas</string>
+    <string name="details_unit_learned">%1$d de %2$d aprendidas</string>
     <plurals name="details_unit_reinforce">
         <item quantity="one">%d por reforzar</item>
         <item quantity="many">%d por reforzar</item>

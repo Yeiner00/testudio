@@ -82,6 +82,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,6 +97,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -114,6 +116,7 @@ import com.example.R
 import com.example.data.local.DeckWithStats
 import com.example.data.repository.GroupLayoutStore
 import com.example.domain.SpacedRepetitionEngine
+import com.example.ui.components.AiDeckWizardSheet
 import com.example.ui.components.ImportDeckModalSheet
 import com.example.ui.components.JsonGuideModalSheet
 import com.example.ui.theme.BackgroundPaper
@@ -144,6 +147,8 @@ fun LibraryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
+    var showAiWizard by remember { mutableStateOf(false) }
+    var showPasteSheet by remember { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }
@@ -227,27 +232,27 @@ fun LibraryScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .widthIn(max = 640.dp)
+                    .fillMaxSize()
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
                 ) {
-                    // Height matches the wordmark + tagline block so both sit on the same top/bottom lines.
+                    // The book is decorative. Only the wordmark announces the app name.
                     Image(
-                        painter = painterResource(id = R.drawable.ic_testudio_mark),
-                        contentDescription = stringResource(R.string.app_name),
+                        painter = painterResource(id = R.drawable.testudio_book),
+                        contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.height(52.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Image(
-                            painter = painterResource(id = R.drawable.testudio_wordmark),
+                            painter = painterResource(id = R.drawable.testudio_name),
                             contentDescription = stringResource(R.string.library_title),
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.height(30.dp)
                         )
                         Text(
                             text = stringResource(R.string.library_tagline),
@@ -281,25 +286,11 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.5.dp)
-                                        .height(18.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(CobaltAccent)
-                                )
-                                Text(
-                                    text = stringResource(R.string.section_my_decks),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = InkPrimary
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.section_my_decks),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary
+                            )
 
                             Surface(
                                 shape = RoundedCornerShape(50),
@@ -308,11 +299,11 @@ fun LibraryScreen(
                                 modifier = Modifier.testTag("decks_count_badge")
                             ) {
                                 Text(
-                                    text = if (uiState.totalDecksCount == 1) {
-                                        stringResource(R.string.section_count_single)
-                                    } else {
-                                        stringResource(R.string.section_count_plural, uiState.totalDecksCount)
-                                    },
+                                    text = pluralStringResource(
+                                        R.plurals.decks_count,
+                                        uiState.totalDecksCount,
+                                        uiState.totalDecksCount
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = InkSecondary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -354,8 +345,8 @@ fun LibraryScreen(
                                         )
                                     } else {
                                         EmptyLibraryMinimalCard(
-                                            onImport = { showImportSheet = true },
-                                            onOpenGuide = { showGuideSheet = true }
+                                            onCreateWithAi = { showAiWizard = true },
+                                            onImport = { showImportSheet = true }
                                         )
                                     }
                                 }
@@ -429,18 +420,46 @@ fun LibraryScreen(
                 showImportSheet = false
             },
             onClearError = { viewModel.clearImportError() },
-            onImportRawJson = { raw ->
-                viewModel.importJson(raw) {
-                    showImportSheet = false
-                }
-            },
             onImportFiles = { files, readErrors ->
                 viewModel.importJsonFiles(files, readErrors) {
                     showImportSheet = false
                 }
             },
-            onOpenGuide = { showGuideSheet = true }
+            onOpenGuide = { showGuideSheet = true },
+            onOpenAiWizard = {
+                viewModel.clearImportError()
+                showImportSheet = false
+                showAiWizard = true
+            },
+            onOpenPaste = {
+                viewModel.clearImportError()
+                showImportSheet = false
+                showPasteSheet = true
+            }
         )
+    }
+
+    if (showAiWizard || showPasteSheet) {
+        val pasteOnly = showPasteSheet
+        key(pasteOnly) {
+            AiDeckWizardSheet(
+                importError = uiState.importError,
+                isImporting = uiState.isImporting,
+                pasteOnly = pasteOnly,
+                onDismiss = {
+                    viewModel.clearImportError()
+                    showAiWizard = false
+                    showPasteSheet = false
+                },
+                onClearError = { viewModel.clearImportError() },
+                onImport = { raw ->
+                    viewModel.importJson(raw) {
+                        showAiWizard = false
+                        showPasteSheet = false
+                    }
+                }
+            )
+        }
     }
 
     if (showGuideSheet) {
@@ -1163,8 +1182,8 @@ private fun EmptySearchResultsCard(
 
 @Composable
 private fun EmptyLibraryMinimalCard(
-    onImport: () -> Unit,
-    onOpenGuide: () -> Unit
+    onCreateWithAi: () -> Unit,
+    onImport: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -1205,7 +1224,7 @@ private fun EmptyLibraryMinimalCard(
                 textAlign = TextAlign.Center
             )
             Button(
-                onClick = onImport,
+                onClick = onCreateWithAi,
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = InkPrimary,
@@ -1214,21 +1233,21 @@ private fun EmptyLibraryMinimalCard(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .minimumInteractiveComponentSize()
-                    .testTag("empty_library_import_button")
+                    .testTag("empty_library_ai_button")
             ) {
                 Text(
-                    text = stringResource(R.string.action_import_json),
+                    text = stringResource(R.string.action_create_with_ai),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
             TextButton(
-                onClick = onOpenGuide,
+                onClick = onImport,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .testTag("empty_library_guide_button")
+                    .testTag("empty_library_import_button")
             ) {
                 Text(
-                    text = stringResource(R.string.action_view_json_example),
+                    text = stringResource(R.string.action_import_json),
                     style = MaterialTheme.typography.labelLarge,
                     color = CobaltAccent
                 )
@@ -1306,36 +1325,43 @@ private fun GroupSectionHeader(
                 tint = InkSecondary,
                 modifier = Modifier.size(16.dp)
             )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = InkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .then(
-                        if (onEdit != null) {
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .combinedClickable(
-                                    onClickLabel = stringResource(R.string.group_edit_title),
-                                    onLongClickLabel = moveLabel,
-                                    onLongClick = openMoveMenu,
-                                    onClick = onEdit
-                                )
-                                .testTag("group_name_$title")
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .padding(horizontal = 4.dp, vertical = 12.dp)
-            )
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = InkSecondary
-            )
+            // Own row, so the name takes the width it needs and the line gets all the rest. As
+            // weighted siblings they would split the space in half.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .then(
+                            if (onEdit != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .combinedClickable(
+                                        onClickLabel = stringResource(R.string.group_edit_title),
+                                        onLongClickLabel = moveLabel,
+                                        onLongClick = openMoveMenu,
+                                        onClick = onEdit
+                                    )
+                                    .testTag("group_name_$title")
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(horizontal = 4.dp, vertical = 12.dp)
+                )
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = InkSecondary
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,13 +22,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +59,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +78,8 @@ import com.example.ui.screens.JsonFileContent
 import com.example.ui.screens.JsonFileError
 import com.example.ui.theme.BackgroundPaper
 import com.example.ui.theme.CobaltAccent
+import com.example.ui.theme.CobaltBorder
+import com.example.ui.theme.CobaltSoft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +107,11 @@ private fun displayNameOf(resolver: ContentResolver, uri: Uri): String? =
         }
     }.getOrNull()
 
+/**
+ * "Nuevo mazo": the + button opens three clear ways to get a deck. Creating with AI and
+ * pasting JSON open their own sheets (with a review before importing); picking files opens
+ * the system picker right away.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportDeckModalSheet(
@@ -105,14 +119,14 @@ fun ImportDeckModalSheet(
     isImporting: Boolean,
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
-    onImportRawJson: (String) -> Unit,
     onImportFiles: (files: List<JsonFileContent>, readErrors: List<JsonFileError>) -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenAiWizard: () -> Unit,
+    onOpenPaste: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberFullHeightSheetState()
-    var pastedJson by remember { mutableStateOf("") }
 
     val openDocumentsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -154,128 +168,55 @@ fun ImportDeckModalSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = stringResource(R.string.import_sheet_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = InkPrimary
             )
-
-            Surface(
-                onClick = {
-                    openDocumentsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                },
-                enabled = !isImporting,
-                shape = MaterialTheme.shapes.medium,
-                color = SurfaceMuted,
-                border = BorderStroke(1.dp, HairlineBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .testTag("pick_json_file_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.UploadFile,
-                        contentDescription = stringResource(R.string.import_from_file),
-                        tint = CobaltAccent,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.import_from_file),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = InkPrimary
-                        )
-                        Text(
-                            text = stringResource(R.string.import_from_file_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = InkSecondary
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = HairlineBorder)
-
-            val pasteLabel = stringResource(R.string.import_paste_label)
             Text(
-                text = pasteLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = InkPrimary
+                text = stringResource(R.string.new_deck_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
 
-            OutlinedTextField(
-                value = pastedJson,
-                onValueChange = {
-                    pastedJson = it
-                    onClearError()
-                },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.import_paste_hint),
-                        style = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 12.sp),
-                        color = InkSecondary
-                    )
-                },
-                textStyle = TextStyle(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = InkPrimary
-                ),
-                minLines = 5,
-                maxLines = 9,
-                shape = MaterialTheme.shapes.medium,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = InkPrimary,
-                    unfocusedBorderColor = InputBorder,
-                    focusedContainerColor = SurfaceMuted.copy(alpha = 0.5f),
-                    unfocusedContainerColor = SurfaceMuted.copy(alpha = 0.5f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Ties the visible label above to the field for TalkBack.
-                    .semantics { contentDescription = pasteLabel }
-                    .testTag("paste_json_input")
+            NewDeckChoiceCard(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.import_ai_entry_title),
+                description = stringResource(R.string.import_ai_entry_desc),
+                badge = stringResource(R.string.new_deck_recommended),
+                highlighted = true,
+                enabled = !isImporting,
+                onClick = onOpenAiWizard,
+                testTag = "open_ai_wizard_button"
+            )
+            NewDeckChoiceCard(
+                icon = Icons.Rounded.UploadFile,
+                title = stringResource(R.string.new_deck_file_title),
+                description = stringResource(R.string.import_from_file_desc),
+                enabled = !isImporting,
+                onClick = { openDocumentsLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                testTag = "pick_json_file_button"
+            )
+            NewDeckChoiceCard(
+                icon = Icons.Rounded.EditNote,
+                title = stringResource(R.string.new_deck_paste_title),
+                description = stringResource(R.string.new_deck_paste_desc),
+                enabled = !isImporting,
+                onClick = onOpenPaste,
+                testTag = "open_paste_button"
             )
 
-            val visibleError = importError
-            AnimatedVisibility(visible = visibleError != null) {
-                ImportErrorCard(error = visibleError.orEmpty())
+            AnimatedVisibility(visible = importError != null) {
+                ImportErrorCard(error = importError.orEmpty())
             }
 
-            Button(
-                onClick = { onImportRawJson(pastedJson) },
-                enabled = pastedJson.isNotBlank() && !isImporting,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = InkPrimary,
-                    contentColor = BackgroundPaper
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .testTag("submit_pasted_json_button")
-            ) {
-                Text(
-                    text = stringResource(R.string.action_import_text),
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-
-            OutlinedButton(
+            TextButton(
                 onClick = onOpenGuide,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, HairlineBorderStrong),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .align(Alignment.CenterHorizontally)
                     .minimumInteractiveComponentSize()
                     .testTag("json_guide_button")
             ) {
@@ -289,9 +230,70 @@ fun ImportDeckModalSheet(
                 Text(
                     text = stringResource(R.string.action_view_json_example),
                     style = MaterialTheme.typography.labelLarge,
-                    color = InkPrimary
+                    color = InkSecondary
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun NewDeckChoiceCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    highlighted: Boolean = false,
+    badge: String? = null
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        color = if (highlighted) CobaltSoft else SurfaceMuted,
+        border = BorderStroke(1.dp, if (highlighted) CobaltBorder else HairlineBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (highlighted) CobaltAccent.copy(alpha = 0.16f) else SurfaceWhite),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (highlighted) CobaltAccent else InkPrimary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (badge != null) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CobaltAccent
+                    )
+                }
+                Text(text = title, style = MaterialTheme.typography.titleMedium, color = InkPrimary)
+                Text(text = description, style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = InkSecondary
+            )
         }
     }
 }
@@ -465,7 +467,7 @@ fun JsonGuideModalSheet(
  * to fix the deck file. The text is also selectable.
  */
 @Composable
-private fun ImportErrorCard(error: String) {
+internal fun ImportErrorCard(error: String) {
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -539,7 +541,7 @@ private fun ImportErrorCard(error: String) {
 /** Sheet that opens fully expanded and skips the half-open state. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberFullHeightSheetState(): SheetState = rememberBottomSheetState(
+internal fun rememberFullHeightSheetState(): SheetState = rememberBottomSheetState(
     initialValue = SheetValue.Hidden,
     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
 )

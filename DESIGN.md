@@ -267,7 +267,7 @@ Esquinas redondeadas suaves y consistentes: 10dp en controles pequeños y filtro
 - El buscador usa la decoración de `OutlinedTextField` con 48dp de alto mínimo, en vez de los 56dp estándar.
 
 ### Chips / Badges
-- Insignias de estado de 6dp de radio, Label Medium y fondo del contenedor de su color de estado (ámbar marcada, verde lista, gris en espera).
+- Insignias de estado de 6dp de radio, Label Medium y fondo del contenedor de su color de estado (ámbar por reforzar, verde lista, gris en espera).
 
 ### Navigation
 - Pila simple con `NavHost`: biblioteca → mazo → quiz. Sin barra de navegación global.

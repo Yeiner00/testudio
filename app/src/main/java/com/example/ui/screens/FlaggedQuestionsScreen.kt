@@ -212,8 +212,8 @@ fun FlaggedQuestionsScreen(
                 ) {
                     LazyColumn(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 640.dp),
+                            .widthIn(max = 640.dp)
+                            .fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {

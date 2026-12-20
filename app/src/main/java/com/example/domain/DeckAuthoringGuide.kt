@@ -8,7 +8,42 @@ package com.example.domain
  */
 object DeckAuthoringGuide {
 
-    val AI_PROMPT = """
+    const val DEFAULT_QUESTION_COUNT = 40
+    val QUESTION_COUNT_OPTIONS = listOf(20, 40, 60, 80)
+
+    /** Prompt with the blanks left for the user to fill in, as copied from the guide. */
+    val AI_PROMPT: String get() = promptBody() + """
+
+TEMA: [escribe aquí el tema]
+CANTIDAD DE PREGUNTAS: [por ejemplo 60]
+MATERIAL DE APOYO (opcional): [pega aquí apuntes o un texto base]
+    """.trimEnd()
+
+    /**
+     * Prompt with the topic, question count and optional study material already filled in,
+     * so the user only has to paste it into the AI chat.
+     */
+    fun buildPrompt(topic: String, questionCount: Int, material: String = ""): String = buildString {
+        append(promptBody())
+        append("\n\nTEMA: ").append(topic.trim())
+        append("\nCANTIDAD DE PREGUNTAS: ").append(questionCount)
+        val notes = material.trim()
+        if (notes.isNotEmpty()) {
+            append("\nMATERIAL DE APOYO (basa las preguntas en este texto):\n").append(notes)
+        }
+    }
+
+    /**
+     * Follow-up for the same AI chat: lists what is wrong with the deck it wrote and asks for
+     * the whole corrected JSON. The chat still has the JSON, so it is not pasted again.
+     */
+    fun buildFixPrompt(problems: List<String>): String = buildString {
+        append("El JSON que me diste para Testudio tiene estos problemas:\n")
+        problems.forEach { append("- ").append(it).append('\n') }
+        append("\nCorrígelos siguiendo las mismas reglas de antes y responde solo con el JSON completo corregido, dentro de un único bloque de código ```json.")
+    }
+
+    private fun promptBody(): String = """
 Actúa como diseñador instruccional. Crea un mazo de preguntas para la app Testudio sobre el tema indicado al final. El mazo debe funcionar como un curso corto de repaso: primero los conceptos base, luego cómo se relacionan y al final su uso en situaciones reales.
 
 ESTRUCTURA
@@ -48,7 +83,7 @@ PRECISIÓN
 No inventes datos, cifras, leyes ni artículos. Si no estás seguro de un dato, no hagas esa pregunta.
 
 FORMATO DE SALIDA
-Responde solo con JSON válido, sin texto antes ni después:
+Entrega el mazo como JSON válido dentro de UN SOLO bloque de código que empiece con ```json y termine con ```, para que se pueda copiar con el botón "Copiar código" del chat. No escribas nada fuera del bloque y no lo dividas en varios bloques. Usa solo comillas rectas ("), sin comentarios ni comas sobrantes. Estructura:
 {
   "title": "...",
   "description": "Una frase con lo que cubre el curso",
@@ -62,9 +97,5 @@ Responde solo con JSON válido, sin texto antes ni después:
     { "type": "true_false", "unit": "...", "level": 1, "prompt": "...", "correctAnswer": false, "explanation": "..." }
   ]
 }
-
-TEMA: [escribe aquí el tema]
-CANTIDAD DE PREGUNTAS: [por ejemplo 60]
-MATERIAL DE APOYO (opcional): [pega aquí apuntes o un texto base]
     """.trimIndent()
 }

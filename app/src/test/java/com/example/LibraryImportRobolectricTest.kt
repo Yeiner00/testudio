@@ -121,7 +121,11 @@ class LibraryImportRobolectricTest {
 
         viewModel.setDeckGroup(byTitle.getValue("Mazo A").id, "  Redes ")
         viewModel.setDeckGroup(byTitle.getValue("Mazo B").id, "Redes")
-        waitUntil { viewModel.uiState.value.groups == listOf("Redes") }
+        // The group appears as soon as the first deck moves; wait for both updates to land.
+        waitUntil {
+            viewModel.uiState.value.groups == listOf("Redes") &&
+                viewModel.uiState.value.decks.count { it.groupName == "Redes" } == 2
+        }
         assertTrue(viewModel.uiState.value.hasUngroupedDecks)
 
         assertEquals(
@@ -152,7 +156,7 @@ class LibraryImportRobolectricTest {
         waitUntil { viewModel.uiState.value.decks.size == 2 }
         val ids = viewModel.uiState.value.decks.map { it.id }
         ids.forEach { viewModel.setDeckGroup(it, "Redez") }
-        waitUntil { viewModel.uiState.value.groups == listOf("Redez") }
+        waitUntil { viewModel.uiState.value.decks.all { it.groupName == "Redez" } }
 
         // Renaming a collapsed group keeps it collapsed.
         viewModel.toggleGroupCollapsed("Redez")

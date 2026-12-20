@@ -227,14 +227,27 @@ fun QuizSessionScreen(
                         )
                     }
 
-                    val progressLabel = stringResource(
-                        R.string.a11y_quiz_progress,
-                        uiState.currentIndex + 1,
-                        uiState.totalCount
-                    )
+                    // An intro or the retry-round screen is not a question: the counter names it
+                    // and the bar shows only what has been answered so far.
+                    val interstitialNow = uiState.activeInterstitial
+                    val counterIsNumber = interstitialNow == null
+                    val counterText = when (interstitialNow) {
+                        is SessionInterstitial.UnitIntro -> stringResource(R.string.quiz_counter_intro)
+                        is SessionInterstitial.RetryRound -> stringResource(R.string.quiz_counter_retry)
+                        null -> "${uiState.currentIndex + 1}/${uiState.totalCount}"
+                    }
+                    val progressLabel = when (interstitialNow) {
+                        is SessionInterstitial.UnitIntro -> stringResource(R.string.a11y_quiz_progress_intro)
+                        is SessionInterstitial.RetryRound -> stringResource(R.string.a11y_quiz_progress_retry)
+                        null -> stringResource(
+                            R.string.a11y_quiz_progress,
+                            uiState.currentIndex + 1,
+                            uiState.totalCount
+                        )
+                    }
                     SegmentedQuizProgressBar(
                         totalSegments = uiState.totalCount,
-                        activeSegments = uiState.currentIndex + 1,
+                        activeSegments = if (counterIsNumber) uiState.currentIndex + 1 else uiState.currentIndex,
                         modifier = Modifier
                             .weight(1f)
                             // Decorative: the counter next to it announces the position.
@@ -244,8 +257,12 @@ fun QuizSessionScreen(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Text(
-                        text = "${uiState.currentIndex + 1}/${uiState.totalCount}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
+                        text = counterText,
+                        style = if (counterIsNumber) {
+                            MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily)
+                        } else {
+                            MaterialTheme.typography.labelLarge
+                        },
                         color = InkSecondary,
                         modifier = Modifier
                             // Read as "Pregunta 3 de 10" instead of "3 barra 10".
@@ -759,7 +776,7 @@ fun QuizSessionScreen(
                                         EvaluationFeedbackBox(
                                             evaluation = eval,
                                             isDontKnow = slotAnswer is UserAnswer.DontKnow,
-                                            showCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
+                                            announceCorrectAnswer = slotQuestion.payload !is QuestionPayload.Matching
                                         )
                                     }
                                 }
@@ -939,12 +956,19 @@ private fun SegmentedQuizProgressBar(
 private fun EvaluationFeedbackBox(
     evaluation: EvaluationResult,
     isDontKnow: Boolean,
-    showCorrectAnswer: Boolean
+    announceCorrectAnswer: Boolean
 ) {
     val (statusText, statusColor) = when {
         isDontKnow -> stringResource(R.string.feedback_status_dont_know) to WarningAmber
         evaluation.isCorrect -> stringResource(R.string.feedback_status_correct) to CorrectGreen
         else -> stringResource(R.string.feedback_status_wrong) to WrongRed
+    }
+    // The options above already show the right answer, so it is only spoken here: TalkBack
+    // announces this card on its own when it appears.
+    val spokenStatus = if (announceCorrectAnswer && !evaluation.isCorrect && evaluation.correctSummary.isNotBlank()) {
+        stringResource(R.string.a11y_feedback_with_answer, statusText, evaluation.correctSummary)
+    } else {
+        statusText
     }
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -987,22 +1011,8 @@ private fun EvaluationFeedbackBox(
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = statusColor
-                    )
-                }
-            }
-
-            if (showCorrectAnswer && !evaluation.isCorrect && evaluation.correctSummary.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.feedback_correct_answer_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = InkSecondary
-                    )
-                    Text(
-                        text = evaluation.correctSummary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = InkPrimary
+                        color = statusColor,
+                        modifier = Modifier.semantics { contentDescription = spokenStatus }
                     )
                 }
             }

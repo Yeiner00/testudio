@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="60dp"
+    android:height="52dp"
+    android:viewportWidth="120"
+    android:viewportHeight="104">
+    <!-- Cards follow the curve of the open pages. -->
+    <path
+        android:fillColor="#287CFF"
+        android:pathData="M15,53 L19,23 Q20,15 28,13 L38,11 L31,56 Q23,53 15,53 Z" />
+    <path
+        android:fillColor="#F8FAFF"
+        android:pathData="M36,57 L43,9 Q44,-1 55,0.5 L96,6.5 Q106,8 104.5,18 L99,53 Q76,54 60,72 Q50,62 36,57 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1766F7"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M55,32 L65,43 L87,22" />
+    <path
+        android:fillColor="#57CCFF"
+        android:pathData="M7,73 L10,61 Q10.5,58 14,58 Q43,59 60,79 Q77,59 106,58 Q109.5,58 110,61 L113,73 Q82,70 60,94 Q38,70 7,73 Z" />
+    <path
+        android:fillColor="#287CFF"
+        android:pathData="M0,96 L4,81 Q4.5,78 8,78 Q39,76 60,99 Q81,76 112,78 Q115.5,78 116,81 L120,96 Q88,87 63,103 Q60,105 57,103 Q32,87 0,96 Z" />
+</vector>

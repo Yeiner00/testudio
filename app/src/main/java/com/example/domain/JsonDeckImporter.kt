@@ -69,20 +69,14 @@ object JsonDeckImporter {
         require(trimmed.isNotEmpty()) { "El archivo JSON está vacío." }
 
         val root = try {
-            mapAdapter.fromJson(trimmed)
-        } catch (e: JsonEncodingException) {
-            throw IllegalArgumentException(describeSyntaxError(e), e)
-        } catch (e: JsonDataException) {
-            throw IllegalArgumentException(
-                "La raíz del JSON debe ser un objeto { \"title\": ..., \"questions\": [...] }. Detalle: ${e.message}",
-                e
-            )
-        } catch (e: java.io.EOFException) {
-            throw IllegalArgumentException(
-                "El JSON termina antes de tiempo: faltan llaves } o corchetes ] de cierre.",
-                e
-            )
-        } ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
+            readRoot(trimmed, lenient = false)
+        } catch (e: IllegalArgumentException) {
+            // Text copied from a chat's rendered answer (not its code block) often carries
+            // invisible spaces, typographic quotes or trailing commas. Retry once with those
+            // repaired; if that still fails, report the original error.
+            val repaired = repairCopiedJson(trimmed)
+            runCatching { readRoot(repaired, lenient = true) }.getOrNull() ?: throw e
+        }
 
         val title = firstNonBlankString(root, "title", "titulo", "name")
             ?: throw IllegalArgumentException("Falta el campo obligatorio \"title\" del mazo.")
@@ -119,6 +113,45 @@ object JsonDeckImporter {
             group = group,
             units = parseUnits(root["units"] ?: root["unidades"])
         )
+    }
+
+    private fun readRoot(text: String, lenient: Boolean): Map<String, Any?> = try {
+        (if (lenient) mapAdapter.lenient() else mapAdapter).fromJson(text)
+    } catch (e: JsonEncodingException) {
+        throw IllegalArgumentException(describeSyntaxError(e), e)
+    } catch (e: JsonDataException) {
+        throw IllegalArgumentException(
+            "La raíz del JSON debe ser un objeto { \"title\": ..., \"questions\": [...] }. Detalle: ${e.message}",
+            e
+        )
+    } catch (e: java.io.EOFException) {
+        throw IllegalArgumentException(
+            "El JSON termina antes de tiempo: faltan llaves } o corchetes ] de cierre.",
+            e
+        )
+    } ?: throw IllegalArgumentException("No se pudo leer la estructura raíz del JSON.")
+
+    /**
+     * Undoes what copying a rendered chat message does to JSON: non-breaking and zero-width
+     * spaces become plain spaces, typographic double quotes become " when the text has more
+     * of them than straight ones (the app converted them all), and trailing commas before ]
+     * or } are dropped. Only used as a second attempt, after the text failed as-is.
+     */
+    internal fun repairCopiedJson(text: String): String {
+        var result = text
+            .replace(' ', ' ')
+            .replace(' ', ' ')
+            .replace(' ', ' ')
+            .replace("​", "")
+            .replace("‌", "")
+            .replace("‍", "")
+            .replace("﻿", "")
+        val curly = result.count { it == '“' || it == '”' || it == '„' }
+        val straight = result.count { it == '"' }
+        if (curly > straight) {
+            result = result.replace('“', '"').replace('”', '"').replace('„', '"')
+        }
+        return result.replace(Regex(""",(\s*[\]}])"""), "$1")
     }
 
     /**
@@ -452,11 +485,26 @@ object JsonDeckImporter {
         }
     }
 
-    /** AI chats often wrap the JSON in a ```json … ``` Markdown block; accept it as-is. */
+    /**
+     * AI chats often wrap the JSON in a ```json … ``` Markdown block, sometimes with a line of
+     * text before or after it ("Aquí tienes tu mazo:"). Returns just the JSON part; text that
+     * already starts with { is returned as-is.
+     */
     internal fun stripMarkdownFence(text: String): String {
-        if (!text.startsWith("```")) return text
-        val withoutOpening = text.substringAfter('\n', missingDelimiterValue = "")
-        return withoutOpening.trimEnd().removeSuffix("```").trim()
+        if (text.startsWith("{")) return text
+        val fenceStart = text.indexOf("```")
+        if (fenceStart >= 0) {
+            val afterOpening = text.indexOf('\n', fenceStart)
+            if (afterOpening >= 0) {
+                val fenceEnd = text.indexOf("```", afterOpening)
+                val body = if (fenceEnd >= 0) text.substring(afterOpening + 1, fenceEnd) else text.substring(afterOpening + 1)
+                return body.trim()
+            }
+        }
+        // Loose text around a bare object: keep from the first { to the last }.
+        val open = text.indexOf('{')
+        val close = text.lastIndexOf('}')
+        return if (open > 0 && close > open) text.substring(open, close + 1) else text
     }
 
     private fun firstNonBlankString(map: Map<String, Any?>, vararg keys: String): String? {
