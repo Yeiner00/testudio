@@ -248,4 +248,15 @@ class LibraryImportRobolectricTest {
         assertTrue(error.contains("roto.json"))
         assertTrue(error.contains("perdido.json"))
     }
+
+    @Test
+    fun tappingImportTwiceAddsTheDeckOnce() {
+        var finished = 0
+        viewModel.importJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON) { finished++ }
+        viewModel.importJson(JsonDeckImporter.SAMPLE_TEMPLATE_JSON) { finished++ }
+        waitUntil { finished > 0 }
+        Thread.sleep(200)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, runBlocking { repository.observeDecksWithStats().first() }.size)
+    }
 }

@@ -145,10 +145,12 @@ fun LibraryScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-    var showImportSheet by remember { mutableStateOf(false) }
-    var showGuideSheet by remember { mutableStateOf(false) }
-    var showAiWizard by remember { mutableStateOf(false) }
-    var showPasteSheet by remember { mutableStateOf(false) }
+    // Saveable: Android may recreate the app while the user is in the AI app or the file picker,
+    // and the sheet has to be there to receive the answer or the file.
+    var showImportSheet by rememberSaveable { mutableStateOf(false) }
+    var showGuideSheet by rememberSaveable { mutableStateOf(false) }
+    var showAiWizard by rememberSaveable { mutableStateOf(false) }
+    var showPasteSheet by rememberSaveable { mutableStateOf(false) }
     var deckPendingDelete by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingLimitPicker by remember { mutableStateOf<DeckWithStats?>(null) }
     var deckPendingGroup by remember { mutableStateOf<DeckWithStats?>(null) }

@@ -448,7 +448,8 @@ class QuizSessionViewModel(
 
     fun nextQuestion() {
         val state = _uiState.value
-        if (state.isSubmitting) return
+        // Only from an answered question: a second quick tap would skip the next one unanswered.
+        if (state.isSubmitting || !state.isReviewingAnswered) return
         val (moved, firstPassDone) = state.moveToNextSlot()
         _uiState.value = moved
         if (firstPassDone) saveSession(state.firstPassAnsweredCount, state.correctCount)

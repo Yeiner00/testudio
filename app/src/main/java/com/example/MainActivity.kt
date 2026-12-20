@@ -12,6 +12,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,6 +44,15 @@ object NoctisRoutes {
     fun deckDetails(deckId: Long): String = "deck_details/$deckId"
     fun quizSession(deckId: Long, questionIds: List<Long>): String =
         "quiz_session/$deckId/${questionIds.joinToString(",")}"
+}
+
+/**
+ * Runs [navigate] only while [from] is the screen on top. A screen still takes taps while it
+ * fades out, so a quick second tap on "back" would also close the library and leave the app
+ * blank, and one on a deck could open two screens.
+ */
+private inline fun NavController.ifOnTop(from: NavBackStackEntry, navigate: NavController.() -> Unit) {
+    if (currentBackStackEntry?.id == from.id) navigate()
 }
 
 class MainActivity : ComponentActivity() {
@@ -89,32 +100,26 @@ class MainActivity : ComponentActivity() {
                             slideOutHorizontally(motion.fastSpatialSpec()) { it / 16 }
                     }
                 ) {
-                    composable(NoctisRoutes.LIBRARY) {
+                    composable(NoctisRoutes.LIBRARY) { backStackEntry ->
                         val factory = remember { NoctisViewModelFactory(repository, resources = applicationContext.resources) }
                         val viewModel: LibraryViewModel = viewModel(factory = factory)
                         LibraryScreen(
                             viewModel = viewModel,
                             onStartQuiz = { deckId, questionIds ->
                                 if (questionIds.isNotEmpty()) {
-                                    navController.navigate(NoctisRoutes.quizSession(deckId, questionIds)) {
-                                        launchSingleTop = true
+                                    navController.ifOnTop(backStackEntry) {
+                                        navigate(NoctisRoutes.quizSession(deckId, questionIds))
                                     }
                                 }
                             },
                             onEditDeck = { deckId ->
-                                navController.navigate(NoctisRoutes.deckEdit(deckId)) {
-                                    launchSingleTop = true
-                                }
+                                navController.ifOnTop(backStackEntry) { navigate(NoctisRoutes.deckEdit(deckId)) }
                             },
                             onOpenDetails = { deckId ->
-                                navController.navigate(NoctisRoutes.deckDetails(deckId)) {
-                                    launchSingleTop = true
-                                }
+                                navController.ifOnTop(backStackEntry) { navigate(NoctisRoutes.deckDetails(deckId)) }
                             },
                             onOpenDeckFlagged = { deckId ->
-                                navController.navigate(NoctisRoutes.deckFlagged(deckId)) {
-                                    launchSingleTop = true
-                                }
+                                navController.ifOnTop(backStackEntry) { navigate(NoctisRoutes.deckFlagged(deckId)) }
                             }
                         )
                     }
@@ -136,11 +141,11 @@ class MainActivity : ComponentActivity() {
                         val viewModel: FlaggedQuestionsViewModel = viewModel(factory = factory)
                         FlaggedQuestionsScreen(
                             viewModel = viewModel,
-                            onBack = { navController.popBackStack() },
+                            onBack = { navController.ifOnTop(backStackEntry) { popBackStack() } },
                             onStartPractice = { targetDeckId, questionIds ->
                                 if (questionIds.isNotEmpty()) {
-                                    navController.navigate(NoctisRoutes.quizSession(targetDeckId, questionIds)) {
-                                        launchSingleTop = true
+                                    navController.ifOnTop(backStackEntry) {
+                                        navigate(NoctisRoutes.quizSession(targetDeckId, questionIds))
                                     }
                                 }
                             }
@@ -164,7 +169,7 @@ class MainActivity : ComponentActivity() {
                         val viewModel: DeckPrepViewModel = viewModel(factory = factory)
                         DeckPrepScreen(
                             viewModel = viewModel,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.ifOnTop(backStackEntry) { popBackStack() } }
                         )
                     }
 
@@ -185,7 +190,7 @@ class MainActivity : ComponentActivity() {
                         val viewModel: DeckDetailsViewModel = viewModel(factory = factory)
                         DeckDetailsScreen(
                             viewModel = viewModel,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.ifOnTop(backStackEntry) { popBackStack() } }
                         )
                     }
 
@@ -213,12 +218,8 @@ class MainActivity : ComponentActivity() {
                         QuizSessionScreen(
                             viewModel = viewModel,
                             onExitToHome = {
-                                val poppedToLibrary = navController.popBackStack(
-                                    route = NoctisRoutes.LIBRARY,
-                                    inclusive = false
-                                )
-                                if (!poppedToLibrary) {
-                                    navController.popBackStack()
+                                navController.ifOnTop(backStackEntry) {
+                                    popBackStack(route = NoctisRoutes.LIBRARY, inclusive = false)
                                 }
                             }
                         )

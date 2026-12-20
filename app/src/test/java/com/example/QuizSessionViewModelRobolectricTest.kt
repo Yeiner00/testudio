@@ -436,6 +436,31 @@ class QuizSessionViewModelRobolectricTest {
     }
 
     @Test
+    fun tappingContinueTwiceDoesNotSkipAQuestionOrSaveTheSessionTwice() {
+        val viewModel = QuizSessionViewModel(deckId, questionIds, repository)
+        waitUntil { !viewModel.uiState.value.isLoading }
+        viewModel.selectSingleChoice(1)
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        viewModel.nextQuestion()
+        viewModel.nextQuestion()
+        assertEquals(1, viewModel.uiState.value.currentIndex)
+        assertFalse(viewModel.uiState.value.isCompleted)
+
+        viewModel.selectTrueFalse(false)
+        viewModel.revealAnswer()
+        waitUntil { viewModel.uiState.value.currentEvaluation != null }
+        viewModel.nextQuestion()
+        viewModel.nextQuestion()
+        assertTrue(viewModel.uiState.value.isCompleted)
+        fun sessions() = runBlocking { database.studySessionDao().observeSessionsForDeck(deckId).first() }
+        waitUntil { sessions().isNotEmpty() }
+        Thread.sleep(200)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, sessions().size)
+    }
+
+    @Test
     fun continuingBlindOnTheLastQuestionStartsTheRetryRoundOnlyAfterAMiss() {
         val allRight = QuizSessionViewModel(deckId, questionIds, repository)
         waitUntil { !allRight.uiState.value.isLoading }

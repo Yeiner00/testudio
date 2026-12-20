@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -44,11 +45,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -98,6 +101,12 @@ private const val STEP_TOPIC = 1
 private const val STEP_AI = 2
 private const val STEP_REVIEW = 3
 
+/** The answer is not saved, so a recreated wizard goes back to the step that asks for it. */
+private val StepSaver = Saver<MutableState<Int>, Int>(
+    save = { minOf(it.value, STEP_AI) },
+    restore = { mutableStateOf(it) }
+)
+
 /** Result of reading the pasted AI answer: the deck summary, or why it is not a deck. */
 private sealed interface PastedDeck {
     data object Reading : PastedDeck
@@ -127,7 +136,8 @@ fun AiDeckWizardSheet(
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberFullHeightSheetState()
 
-    var step by rememberSaveable { mutableStateOf(if (pasteOnly) STEP_AI else STEP_TOPIC) }
+    val firstStep = if (pasteOnly) STEP_AI else STEP_TOPIC
+    var step by rememberSaveable(saver = StepSaver) { mutableStateOf(firstStep) }
     var topic by rememberSaveable { mutableStateOf("") }
     var questionCount by rememberSaveable { mutableStateOf(DeckAuthoringGuide.DEFAULT_QUESTION_COUNT) }
     var material by rememberSaveable { mutableStateOf("") }
@@ -198,6 +208,12 @@ fun AiDeckWizardSheet(
         containerColor = SurfaceWhite,
         contentColor = InkPrimary
     ) {
+        // Back goes one step back and keeps what was written; on the first step it closes the sheet.
+        BackHandler(enabled = step > firstStep) {
+            onClearError()
+            step -= 1
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -226,6 +242,9 @@ fun AiDeckWizardSheet(
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, prompt)
+                            // In its own task: opening Testudio from its icon clears whatever
+                            // is above it in this one, which would close the AI chat.
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         runCatching {
                             context.startActivity(

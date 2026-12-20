@@ -245,6 +245,8 @@ class LibraryViewModel(
     }
 
     fun importJson(rawJson: String, onSuccess: () -> Unit = {}) {
+        // A second tap before the button is disabled would add the deck twice.
+        if (isImporting.value) return
         viewModelScope.launch {
             isImporting.value = true
             importError.value = null
@@ -274,6 +276,7 @@ class LibraryViewModel(
         onAllImported: () -> Unit = {}
     ) {
         if (files.isEmpty() && readErrors.isEmpty()) return
+        if (isImporting.value) return
         viewModelScope.launch {
             isImporting.value = true
             importError.value = null

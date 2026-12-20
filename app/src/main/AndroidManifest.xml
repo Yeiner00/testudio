@@ -12,9 +12,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.NoctisQuiz">
+        <!-- singleTask: opened from the installer and then from its icon, the default mode stacks a
+             second copy of the app, and going back just shows the library again. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:label="@string/app_name"
             android:theme="@style/Theme.NoctisQuiz">
             <intent-filter>
