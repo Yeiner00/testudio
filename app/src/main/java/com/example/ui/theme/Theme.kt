@@ -40,6 +40,10 @@ private val NoctisOledColorScheme = darkColorScheme(
     surfaceContainer = NoctisPalette.Carbon,
     surfaceContainerHigh = NoctisPalette.CarbonMuted,
     surfaceContainerHighest = NoctisPalette.CarbonElevated,
+    // Snackbars: ink with black text, like the primary button. Unset, Material's lavender shows.
+    inverseSurface = NoctisPalette.Ink,
+    inverseOnSurface = NoctisPalette.Black,
+    inversePrimary = NoctisPalette.CobaltBorder,
     // outline: control boundaries (3:1); outlineVariant: decorative hairlines.
     outline = NoctisPalette.InputOutline,
     outlineVariant = NoctisPalette.Hairline

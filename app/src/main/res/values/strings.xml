@@ -5,8 +5,11 @@
     <string name="library_title">Testudio</string>
     <string name="library_tagline">Repasa, practica.</string>
     <string name="section_my_decks">Mis mazos</string>
-    <string name="section_count_single">1 elemento</string>
-    <string name="section_count_plural">%1$d elementos</string>
+    <plurals name="decks_count">
+        <item quantity="one">%d mazo</item>
+        <item quantity="many">%d mazos</item>
+        <item quantity="other">%d mazos</item>
+    </plurals>
     <string name="deck_questions_single">1 pregunta</string>
     <string name="deck_questions_plural">%1$d preguntas</string>
     <string name="deck_last_completed_never">Sin realizar</string>
@@ -161,11 +164,11 @@
     <string name="filter_type_all_label">Tipo: Todos</string>
     <string name="type_single">Opción única</string>
     <string name="type_multiple">Múltiple</string>
-    <string name="type_multiple_with_count">Múltiple · marque %1$d</string>
-    <string name="type_true_false">Falso / Verdadero</string>
-    <string name="type_matching">Asocie</string>
-    <string name="action_select_all">Marcar todo</string>
-    <string name="action_deselect_all">Desmarcar todo</string>
+    <string name="type_multiple_with_count">Múltiple · marca %1$d</string>
+    <string name="type_true_false">Verdadero / Falso</string>
+    <string name="type_matching">Asocia</string>
+    <string name="action_activate_all">Activar todo</string>
+    <string name="action_deactivate_all">Desactivar todo</string>
     <string name="action_reset_cooldowns">Reiniciar esperas</string>
     <string name="reset_cooldowns_title">¿Reiniciar esperas?</string>
     <string name="reset_cooldowns_message">Todas las preguntas de este mazo quedarán disponibles ahora. Se pierde la espera programada de cada una; su intervalo y su historial se conservan.</string>
@@ -185,12 +188,15 @@
     <string name="flagged_empty_title">Sin preguntas marcadas</string>
     <string name="flagged_empty_subtitle">Toca el ícono de bandera en cualquier pregunta de este mazo durante un quiz para guardarla aquí y repasarla después.</string>
     <string name="flagged_answer_label">Respuesta:</string>
-    <string name="badge_flagged_question">Marcada</string>
 
     <!-- Deck Details & Most Failed -->
     <string name="details_title">Detalles</string>
     <string name="details_average_label">Promedio de notas</string>
-    <string name="details_attempts_count">%1$d intentos completados</string>
+    <plurals name="details_attempts_count">
+        <item quantity="one">%d intento completado</item>
+        <item quantity="many">%d intentos completados</item>
+        <item quantity="other">%d intentos completados</item>
+    </plurals>
     <string name="details_no_attempts">Sin intentos aún</string>
     <string name="details_most_failed_title">Preguntas más falladas</string>
     <string name="details_not_enough_data">Aún no hay suficientes datos</string>
@@ -216,7 +222,6 @@
     <string name="feedback_status_correct">Correcta</string>
     <string name="feedback_status_wrong">Incorrecta</string>
     <string name="feedback_status_dont_know">No lo sabías</string>
-    <string name="feedback_correct_answer_label">Respuesta correcta</string>
     <string name="action_dont_know">No sé</string>
     <string name="action_dont_know_description">No sé la respuesta: mostrarla y contarla como fallo</string>
     <string name="action_reveal_reviewed_answer">Ver respuesta</string>
@@ -232,6 +237,7 @@
     <string name="a11y_option_missed">Respuesta correcta, faltó marcarla</string>
     <string name="a11y_option_chosen_correct">Tu elección, correcta</string>
     <string name="a11y_option_chosen_wrong">Tu elección, incorrecta</string>
+    <string name="a11y_feedback_with_answer">%1$s. Respuesta correcta: %2$s</string>
     <string name="a11y_matching_selected">Seleccionado. Toca su correspondencia en la columna derecha</string>
     <string name="a11y_matching_paired">Emparejado con %1$s</string>
     <string name="a11y_matching_paired_correct">Emparejado con %1$s, correcto</string>
@@ -278,7 +284,7 @@
     <string name="details_course_hint_intros">Las preguntas nuevas llegan en este orden, con repasos de lo anterior. Toca una unidad para leer su introducción.</string>
     <string name="details_course_done">Ya viste todo el curso. Ahora las sesiones repasan lo aprendido y refuerzan lo fallado.</string>
     <string name="details_course_current">Aquí vas</string>
-    <string name="details_unit_learned">%1$d/%2$d aprendidas</string>
+    <string name="details_unit_learned">%1$d de %2$d aprendidas</string>
     <plurals name="details_unit_reinforce">
         <item quantity="one">%d por reforzar</item>
         <item quantity="many">%d por reforzar</item>

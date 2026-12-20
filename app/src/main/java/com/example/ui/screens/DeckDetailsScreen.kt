@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,8 +125,8 @@ fun DeckDetailsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp),
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -156,7 +157,11 @@ fun DeckDetailsScreen(
                             )
                             Text(
                                 text = if (details.attemptCount > 0) {
-                                    stringResource(R.string.details_attempts_count, details.attemptCount)
+                                    pluralStringResource(
+                                        R.plurals.details_attempts_count,
+                                        details.attemptCount,
+                                        details.attemptCount
+                                    )
                                 } else {
                                     stringResource(R.string.details_no_attempts)
                                 },
@@ -347,6 +352,7 @@ private fun CourseUnitRow(
     val fraction = if (unit.total == 0) 0f else unit.learned.toFloat() / unit.total.toFloat()
     val shape = MaterialTheme.shapes.medium
     val readIntroLabel = stringResource(R.string.action_read_unit_intro)
+    val learnedLabel = stringResource(R.string.details_unit_learned, unit.learned, unit.total)
 
     val levelNames = mapOf(
         1 to stringResource(R.string.level_name_1),
@@ -435,10 +441,12 @@ private fun CourseUnitRow(
                         )
                     }
                 }
+                // Only the figures: with the word "aprendidas" here, unit names broke mid-word.
                 Text(
-                    text = stringResource(R.string.details_unit_learned, unit.learned, unit.total),
+                    text = "${unit.learned}/${unit.total}",
                     style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                    color = InkSecondary
+                    color = InkSecondary,
+                    modifier = Modifier.semantics { contentDescription = learnedLabel }
                 )
                 if (hasIntro) {
                     Icon(

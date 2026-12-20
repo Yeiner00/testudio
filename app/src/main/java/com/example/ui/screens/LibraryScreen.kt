@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -231,8 +232,8 @@ fun LibraryScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .widthIn(max = 640.dp)
+                    .fillMaxSize()
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -285,25 +286,11 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.5.dp)
-                                        .height(18.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(CobaltAccent)
-                                )
-                                Text(
-                                    text = stringResource(R.string.section_my_decks),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = InkPrimary
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.section_my_decks),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary
+                            )
 
                             Surface(
                                 shape = RoundedCornerShape(50),
@@ -312,11 +299,11 @@ fun LibraryScreen(
                                 modifier = Modifier.testTag("decks_count_badge")
                             ) {
                                 Text(
-                                    text = if (uiState.totalDecksCount == 1) {
-                                        stringResource(R.string.section_count_single)
-                                    } else {
-                                        stringResource(R.string.section_count_plural, uiState.totalDecksCount)
-                                    },
+                                    text = pluralStringResource(
+                                        R.plurals.decks_count,
+                                        uiState.totalDecksCount,
+                                        uiState.totalDecksCount
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = InkSecondary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -1338,36 +1325,43 @@ private fun GroupSectionHeader(
                 tint = InkSecondary,
                 modifier = Modifier.size(16.dp)
             )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = InkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .then(
-                        if (onEdit != null) {
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .combinedClickable(
-                                    onClickLabel = stringResource(R.string.group_edit_title),
-                                    onLongClickLabel = moveLabel,
-                                    onLongClick = openMoveMenu,
-                                    onClick = onEdit
-                                )
-                                .testTag("group_name_$title")
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .padding(horizontal = 4.dp, vertical = 12.dp)
-            )
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = InkSecondary
-            )
+            // Own row, so the name takes the width it needs and the line gets all the rest. As
+            // weighted siblings they would split the space in half.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .then(
+                            if (onEdit != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .combinedClickable(
+                                        onClickLabel = stringResource(R.string.group_edit_title),
+                                        onLongClickLabel = moveLabel,
+                                        onLongClick = openMoveMenu,
+                                        onClick = onEdit
+                                    )
+                                    .testTag("group_name_$title")
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(horizontal = 4.dp, vertical = 12.dp)
+                )
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = InkSecondary
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
