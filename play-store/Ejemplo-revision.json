@@ -1,0 +1,20 @@
+{
+  "title": "El sistema solar",
+  "description": "Ejemplo para comprobar la revisión antes de importar.",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "¿Qué planeta está más cerca del Sol?",
+      "options": ["Venus", "Mercurio", "Tierra", "Marte"],
+      "correctIndex": 1,
+      "explanation": "Mercurio es el planeta más cercano al Sol."
+    },
+    {
+      "type": "single",
+      "prompt": "¿Cuál es el planeta más grande del sistema solar?",
+      "options": ["Urano", "Saturno", "Júpiter", "Neptuno"],
+      "correctIndex": 2,
+      "explanation": "Júpiter tiene el mayor diámetro de los ocho planetas."
+    }
+  ]
+}
