@@ -108,6 +108,8 @@
 
     <!-- AI deck wizard -->
     <string name="wizard_title">Crear mazo con IA</string>
+    <string name="wizard_topic_limit">Escribe un tema de hasta 500 caracteres. Usa «Agregar apuntes» para el texto largo.</string>
+    <string name="wizard_notes_limit">Usa hasta 50.000 caracteres de apuntes. Divide el texto en varias partes.</string>
     <string name="wizard_step_counter">Paso %1$d de %2$d</string>
     <string name="wizard_step_topic">Tema</string>
     <string name="wizard_step_ai">Respuesta de la IA</string>
@@ -118,14 +120,14 @@
     <string name="wizard_material_toggle">Agregar apuntes (opcional)</string>
     <string name="wizard_material_label">Apuntes o texto base</string>
     <string name="wizard_material_placeholder">Pega aquí tus apuntes para que las preguntas salgan de ellos</string>
-    <string name="wizard_send_hint">Se copian las instrucciones y se abre el menú de compartir: elige tu app de IA. Si la usas en el navegador, solo pega.</string>
+    <string name="wizard_send_hint">Las instrucciones incluyen el tema y tus apuntes. Elige con qué app compartirlas o cópialas y pégalas en tu IA. Evita incluir datos privados.</string>
     <string name="action_send_to_ai">Enviar a la IA</string>
     <string name="action_copy_only">Solo copiar</string>
     <string name="wizard_share_chooser">Enviar instrucciones a…</string>
     <string name="wizard_prompt_copied">Instrucciones copiadas</string>
     <string name="wizard_ai_steps_title">Cuando la IA termine</string>
     <string name="wizard_ai_step_1">1. En la respuesta, toca \"Copiar código\" en el recuadro del JSON. No copies el mensaje entero: se pierde el formato.</string>
-    <string name="wizard_ai_step_2">2. Vuelve a Testudio: el mazo se detecta solo.</string>
+    <string name="wizard_ai_step_2">2. Vuelve a Testudio. En este paso se lee el portapapeles para detectar el mazo.</string>
     <string name="wizard_waiting_clipboard">Esperando un mazo en el portapapeles…</string>
     <string name="wizard_paste_label">O pega la respuesta aquí</string>
     <string name="action_paste_clipboard">Pegar</string>

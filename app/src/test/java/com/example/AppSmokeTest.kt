@@ -1,4 +1,5 @@
 package com.example
+import androidx.compose.ui.test.performScrollTo
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,6 +26,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AppSmokeTest {
+
+    @org.junit.Before
+    fun finishWelcome() {
+        composeRule.onNodeWithText("Ir a mis mazos").performScrollTo().performClick()
+    }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()

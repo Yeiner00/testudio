@@ -255,21 +255,27 @@ class QuizRepository(
             groupName = parsed.group,
             unitIntrosJson = JsonDeckImporter.serializeUnits(parsed.units)
         )
-        val deckId = withContext(Dispatchers.IO) {
-            questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
-                parsed.questions.map { q ->
-                    QuestionEntity(
-                        deckId = createdDeckId,
-                        type = q.type.storageKey,
-                        prompt = q.prompt,
-                        payloadJson = q.payloadJson,
-                        explanation = q.explanation,
-                        nextReviewAt = nowMillis,
-                        unit = q.unit,
-                        level = q.level
-                    )
+        val deckId = try {
+            withContext(Dispatchers.IO) {
+                questionDao.insertDeckWithQuestions(deckDao, deck) { createdDeckId ->
+                    parsed.questions.map { q ->
+                        QuestionEntity(
+                            deckId = createdDeckId,
+                            type = q.type.storageKey,
+                            prompt = q.prompt,
+                            payloadJson = q.payloadJson,
+                            explanation = q.explanation,
+                            nextReviewAt = nowMillis,
+                            unit = q.unit,
+                            level = q.level
+                        )
+                    }
                 }
             }
+        } catch (error: android.database.sqlite.SQLiteException) {
+            return@withContext Result.failure(IllegalStateException(
+                "No se pudo guardar el mazo. Revisa el espacio disponible y vuelve a intentarlo.", error
+            ))
         }
         Result.success(deckId to parsed.questions.size)
     }
@@ -302,7 +308,7 @@ class QuizRepository(
 
     suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean) = withContext(Dispatchers.IO) {
         if (questionIds.isNotEmpty()) {
-            questionDao.setQuestionsIncluded(questionIds, included)
+            questionDao.setIncludedInBatches(questionIds, included)
         }
     }
 
@@ -312,7 +318,7 @@ class QuizRepository(
 
     suspend fun getQuestionsByIds(ids: List<Long>): List<StudyQuestion> = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList()
-        val byId = questionDao.getQuestionsByIds(ids).associateBy { it.id }
+        val byId = ids.chunked(900).flatMap { questionDao.getQuestionsByIds(it) }.associateBy { it.id }
         ids.mapNotNull { byId[it]?.toDomain() }
     }
 

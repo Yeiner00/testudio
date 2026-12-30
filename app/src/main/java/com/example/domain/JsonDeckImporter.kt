@@ -8,6 +8,8 @@ import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.text.Normalizer
 
 data class ParsedQuestion(
@@ -51,6 +53,21 @@ object JsonDeckImporter {
     fun cleanExplanation(raw: String): String =
         if (raw.trim() == LEGACY_MISSING_EXPLANATION) "" else raw
 
+    const val MAX_BYTES = 2 * 1024 * 1024
+    private const val SIZE_ERROR = "El mazo supera los 2 MiB. Divídelo en archivos más pequeños."
+
+    fun readFile(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= MAX_BYTES) { SIZE_ERROR }
+            output.write(buffer, 0, count)
+        }
+        return output.toString("UTF-8").removePrefix("\uFEFF")
+    }
+
     private val moshi: Moshi = Moshi.Builder().build()
 
     private val mapType = Types.newParameterizedType(
@@ -65,6 +82,7 @@ object JsonDeckImporter {
     )
 
     fun parseDeck(rawJson: String): Result<ParsedDeck> = runCatching {
+        require(rawJson.length <= MAX_BYTES && rawJson.toByteArray().size <= MAX_BYTES) { SIZE_ERROR }
         val trimmed = stripMarkdownFence(rawJson.trim())
         require(trimmed.isNotEmpty()) { "El archivo JSON está vacío." }
 
@@ -75,7 +93,8 @@ object JsonDeckImporter {
             // invisible spaces, typographic quotes or trailing commas. Retry once with those
             // repaired; if that still fails, report the original error.
             val repaired = repairCopiedJson(trimmed)
-            runCatching { readRoot(repaired, lenient = true) }.getOrNull() ?: throw e
+            runCatching { readRoot(repaired, lenient = true) }.getOrNull()
+                ?: throw IllegalArgumentException("${e.message} Revisa la plantilla de ejemplo.", e)
         }
 
         val title = firstNonBlankString(root, "title", "titulo", "name")
@@ -86,6 +105,7 @@ object JsonDeckImporter {
         val rawQuestions = (root["questions"] ?: root["preguntas"]) as? List<*>
             ?: throw IllegalArgumentException("Falta el arreglo \"questions\" con las preguntas.")
 
+        require(rawQuestions.size <= 2000) { "El mazo supera las 2.000 preguntas. Divídelo en mazos más pequeños." }
         require(rawQuestions.isNotEmpty()) {
             "El arreglo \"questions\" debe contener al menos una pregunta."
         }
@@ -139,13 +159,13 @@ object JsonDeckImporter {
      */
     internal fun repairCopiedJson(text: String): String {
         var result = text
-            .replace(' ', ' ')
-            .replace(' ', ' ')
-            .replace(' ', ' ')
-            .replace("​", "")
-            .replace("‌", "")
-            .replace("‍", "")
-            .replace("﻿", "")
+            .replace('\u00A0', ' ')
+            .replace('\u202F', ' ')
+            .replace('\u2007', ' ')
+            .replace("\u200B", "")
+            .replace("\u200C", "")
+            .replace("\u200D", "")
+            .replace("\uFEFF", "")
         val curly = result.count { it == '“' || it == '”' || it == '„' }
         val straight = result.count { it == '"' }
         if (curly > straight) {
@@ -376,7 +396,9 @@ object JsonDeckImporter {
                 }
                 val rawIndices = (qMap["correctIndices"] ?: qMap["correct_indices"] ?: qMap["correctas"]) as? List<*>
                     ?: throw IllegalArgumentException("Pregunta #$number: falta el arreglo \"correctIndices\".")
-                val indices = rawIndices.mapNotNull { asInt(it) }.distinct()
+                val indices = rawIndices.map {
+                    requireNotNull(asInt(it)) { "Pregunta #$number: cada índice de respuesta debe ser un entero." }
+                }.distinct()
                 require(indices.isNotEmpty() && indices.all { it in options.indices }) {
                     "Pregunta #$number: \"correctIndices\" debe contener índices válidos dentro de \"options\"."
                 }
@@ -517,14 +539,15 @@ object JsonDeckImporter {
 
     private fun readStringList(raw: Any?): List<String> {
         val list = raw as? List<*> ?: return emptyList()
-        return list.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+        return list.map {
+            require(it is String && it.isNotBlank()) { "Cada opción debe contener texto." }
+            it.trim()
+        }
     }
 
     private fun asInt(raw: Any?): Int? = when (raw) {
         is Int -> raw
-        is Long -> raw.toInt()
-        is Double -> raw.toInt()
-        is Float -> raw.toInt()
+        is Number -> raw.toInt().takeIf { it.toDouble() == raw.toDouble() }
         is String -> raw.toIntOrNull()
         else -> null
     }

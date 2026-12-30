@@ -51,6 +51,8 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Info
+import androidx.core.content.edit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
@@ -143,6 +145,17 @@ fun LibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("testudio_prefs", 0) }
+    var infoPage by rememberSaveable {
+        mutableStateOf(if (preferences.getBoolean("welcome_complete", false)) InfoPage.Library else InfoPage.Welcome)
+    }
+    if (infoPage != InfoPage.Library) {
+        TestudioInfo(infoPage, onNavigate = { infoPage = it }, onStart = {
+            preferences.edit { putBoolean("welcome_complete", true) }
+            infoPage = InfoPage.Library
+        })
+        return
+    }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     // Saveable: Android may recreate the app while the user is in the AI app or the file picker,
@@ -249,7 +262,7 @@ fun LibraryScreen(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.height(52.dp)
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Image(
                             painter = painterResource(id = R.drawable.testudio_name),
                             contentDescription = stringResource(R.string.library_title),
@@ -261,6 +274,9 @@ fun LibraryScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkSecondary
                         )
+                    }
+                    IconButton(onClick = { infoPage = InfoPage.About }) {
+                        Icon(Icons.Outlined.Info, stringResource(R.string.about_title), tint = InkSecondary)
                     }
                 }
 

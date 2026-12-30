@@ -129,6 +129,11 @@ interface QuestionDao {
     @Query("UPDATE questions SET isIncluded = :included WHERE id IN (:questionIds)")
     suspend fun setQuestionsIncluded(questionIds: List<Long>, included: Boolean)
 
+    @Transaction
+    suspend fun setIncludedInBatches(ids: List<Long>, included: Boolean) {
+        ids.chunked(900).forEach { setQuestionsIncluded(it, included) }
+    }
+
     @Query("UPDATE questions SET isFlagged = :flagged WHERE id = :questionId")
     suspend fun setQuestionFlagged(questionId: Long, flagged: Boolean)
 

@@ -1,0 +1,19 @@
+<resources>
+    <string name="policy_date">Última actualización · 27 de diciembre de 2026</string>
+    <string-array name="policy_sections">
+        <item>Quién desarrolla Testudio</item>
+        <item>Yeiner Castro desarrolla Testudio, una aplicación independiente para estudiar con preguntas y respuestas. Funciona sin cuenta y sin conexión. La aplicación no pide permiso de Internet, no incluye anuncios ni herramientas de análisis y no envía datos al desarrollador ni a terceros. No vendemos datos.</item>
+        <item>Qué se guarda en tu dispositivo</item>
+        <item>Testudio guarda en el espacio privado de la aplicación tus mazos, preguntas, respuestas correctas, explicaciones, marcas, ajustes e historial de práctica. Usa los aciertos, errores y fechas para calcular tu progreso y decidir qué repasar. El acceso al almacenamiento privado está sujeto a las protecciones de Android.</item>
+        <item>Archivos y portapapeles</item>
+        <item>Testudio importa los archivos que eliges y el texto que pegas. Si exportas un mazo, el archivo JSON incluye las preguntas, soluciones y explicaciones, sin marcas ni historial. Es texto sin cifrar. Elige un destino de confianza. Si eliges un servicio en la nube, ese proveedor gestiona el archivo según sus propias condiciones. Al pulsar «Copiar plantilla», el ejemplo pasa al portapapeles del sistema.</item>
+        <item>Crear con IA</item>
+        <item>El asistente prepara instrucciones en tu dispositivo con el tema, el número de preguntas y los apuntes que decidas incluir. Al copiar o compartir, las instrucciones pasan al portapapeles. Si compartes o pegas el texto en otra aplicación, esa aplicación lo procesa según su propia política. Testudio no se conecta a una IA. Mientras esperas una respuesta en el asistente, al volver a la aplicación se lee el texto del portapapeles para detectar un mazo. Puedes revisarlo antes de importarlo. Evita compartir datos privados.</item>
+        <item>Copias de seguridad de Android</item>
+        <item>Según tus ajustes, Android puede incluir la base de datos y las preferencias en una copia de seguridad de tu cuenta o transferirlas al cambiar de dispositivo. El desarrollador no tiene acceso a esas copias. Puedes gestionarlas desde los ajustes de Android y de tu cuenta.</item>
+        <item>Conservación y eliminación</item>
+        <item>Los datos locales se conservan mientras uses la aplicación o hasta que los borres. En el menú de un mazo, elige «Eliminar» para borrar también su progreso e historial. Puedes borrar todos los datos locales desde los ajustes de aplicaciones de Android o desinstalar Testudio. Los archivos originales, las exportaciones y las copias del sistema se gestionan por separado.</item>
+        <item>Contacto y privacidad</item>
+        <item>Para consultas o solicitudes de eliminación, escribe a yeiner00@gmail.com. Si decides enviar un correo, el desarrollador recibe tu dirección y lo que incluyas en el mensaje. Solo se usa para atender tu consulta y se elimina al resolverla, salvo obligación legal de conservación. Testudio no adjunta tus mazos ni tu historial.</item>
+    </string-array>
+</resources>

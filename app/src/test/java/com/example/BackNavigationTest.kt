@@ -27,6 +27,11 @@ import org.robolectric.shadows.ShadowDialog
 @Config(sdk = [36])
 class BackNavigationTest {
 
+    @org.junit.Before
+    fun finishWelcome() {
+        composeRule.onNodeWithText("Ir a mis mazos").performScrollTo().performClick()
+    }
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 

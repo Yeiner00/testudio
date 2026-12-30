@@ -20,3 +20,10 @@ debug.keystore
 # Signing keys must never be committed
 *.jks
 *.keystore
+
+*.p12
+*.dpapi
+*.aab
+*.apk
+*.apks
+*.idsig

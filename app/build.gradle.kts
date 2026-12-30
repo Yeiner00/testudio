@@ -9,26 +9,21 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
-    // Do not change: Android treats a different applicationId as a different app, so the
-    // installed data (decks and progress) would not carry over.
-    applicationId = "com.aistudio.noctisquiz.vxqmkt"
+    applicationId = "io.github.yeiner00.testudio"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
+    versionCode = 2
     versionName = "1.0"
   }
 
-  // Release signing reads the keystore from environment variables (set by CI from repository
-  // secrets). Without them the release APK is built unsigned. Debug builds use the standard
-  // ~/.android/debug.keystore.
-  val releaseKeystore = System.getenv("KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
+  val releaseKeystore = System.getenv("TESTUDIO_STORE")?.let { file(it) }?.takeIf { it.exists() }
   signingConfigs {
     if (releaseKeystore != null) {
       create("release") {
         storeFile = releaseKeystore
-        storePassword = System.getenv("STORE_PASSWORD")
-        keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-        keyPassword = System.getenv("KEY_PASSWORD")
+        storePassword = System.getenv("TESTUDIO_PASSWORD")
+        keyAlias = "testudio-upload"
+        keyPassword = System.getenv("TESTUDIO_PASSWORD")
       }
     }
   }
@@ -45,6 +40,16 @@ android {
         signingConfig = signingConfigs.getByName("release")
       }
     }
+    debug {
+      applicationIdSuffix = ".debug"
+    }
+    // Same optimized sources as Play, signed with the local test certificate.
+    create("prueba") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".prueba"
+      signingConfig = signingConfigs.getByName("debug")
+      matchingFallbacks += "release"
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -52,6 +57,7 @@ android {
   }
   buildFeatures {
     compose = true
+    buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

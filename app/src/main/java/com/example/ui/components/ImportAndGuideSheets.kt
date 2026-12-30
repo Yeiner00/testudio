@@ -137,13 +137,22 @@ fun ImportDeckModalSheet(
                 val contents = mutableListOf<JsonFileContent>()
                 val readErrors = mutableListOf<JsonFileError>()
                 withContext(Dispatchers.IO) {
+                    var totalBytes = 0
                     uris.forEachIndexed { index, uri ->
                         val name = displayNameOf(context.contentResolver, uri) ?: "Archivo ${index + 1}"
                         runCatching {
-                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            context.contentResolver.openInputStream(uri)?.use { JsonDeckImporter.readFile(it) }
                                 ?: error("No se pudo abrir el archivo.")
                         }.fold(
-                            onSuccess = { contents += JsonFileContent(name, it) },
+                            onSuccess = { text ->
+                                val bytes = text.toByteArray().size
+                                if (totalBytes + bytes > 16 * 1024 * 1024) {
+                                    readErrors += JsonFileError(name, "El lote supera 16 MiB. Importa este archivo por separado.")
+                                } else {
+                                    totalBytes += bytes
+                                    contents += JsonFileContent(name, text)
+                                }
+                            },
                             onFailure = { err ->
                                 readErrors += JsonFileError(name, err.message ?: "Error al leer el archivo.")
                             }

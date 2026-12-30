@@ -76,7 +76,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import android.view.HapticFeedbackConstants
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -170,7 +170,7 @@ fun QuizSessionScreen(
         topBar = {
             // Short windows (phone in landscape) get one row instead of two, so the question
             // keeps most of the height.
-            val compactHeight = LocalConfiguration.current.screenHeightDp < 480
+            val compactHeight = LocalWindowInfo.current.containerDpSize.height < 480.dp
             val titleRow: @Composable (Modifier) -> Unit = { rowModifier ->
                 Row(
                     modifier = rowModifier,

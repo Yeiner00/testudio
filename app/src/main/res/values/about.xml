@@ -1,0 +1,20 @@
+<resources>
+    <string name="about_title">Acerca de Testudio</string>
+    <string name="privacy_title">Política de privacidad</string>
+    <string name="support_email" translatable="false">yeiner00@gmail.com</string>
+    <string name="developer_name" translatable="false">Yeiner Castro</string>
+    <string name="welcome_title">Estudia con preguntas cortas</string>
+    <string name="welcome_body">Practica a tu ritmo. Testudio te ayuda a recordar lo que aprendes y a repasar lo que más te cuesta.</string>
+    <string name="welcome_deck">Elige un mazo</string>
+    <string name="welcome_deck_body">Un mazo es un grupo de preguntas. Toca uno de los ejemplos para empezar.</string>
+    <string name="welcome_review">Responde y repasa</string>
+    <string name="welcome_review_body">Comprueba tus respuestas. Las preguntas que falles volverán antes y puedes marcar otras con la bandera.</string>
+    <string name="welcome_import">Usa tus propias preguntas</string>
+    <string name="welcome_import_body">Toca + y elige «Crear con IA», importa archivos JSON o pega un mazo para revisarlo.</string>
+    <string name="welcome_start">Ir a mis mazos</string>
+    <string name="welcome_replay">Cómo usar Testudio</string>
+    <string name="about_summary">Practica con tus mazos y consulta tu progreso sin conexión, sin cuenta y sin anuncios.</string>
+    <string name="about_version">Versión %1$s (%2$d)</string>
+    <string name="about_support">Contacto y soporte</string>
+    <string name="about_no_email">No hay una aplicación de correo disponible. Puedes copiar la dirección manteniéndola pulsada.</string>
+</resources>

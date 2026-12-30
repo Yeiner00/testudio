@@ -131,6 +131,7 @@ fun AiDeckWizardSheet(
     pasteOnly: Boolean = false
 ) {
     val context = LocalContext.current
+    val shareChooserTitle = stringResource(R.string.wizard_share_chooser)
     val clipboard = LocalClipboard.current
     val windowInfo = LocalWindowInfo.current
     val coroutineScope = rememberCoroutineScope()
@@ -166,7 +167,7 @@ fun AiDeckWizardSheet(
 
     suspend fun readClipboardText(): String? =
         clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)?.coerceToText(context)?.toString()
+            ?.getItemAt(0)?.text?.toString()
 
     fun copyText(label: String, text: String) {
         coroutineScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) }
@@ -228,11 +229,18 @@ fun AiDeckWizardSheet(
             when (step) {
                 STEP_TOPIC -> TopicStep(
                     topic = topic,
-                    onTopicChange = { topic = it },
+                    onTopicChange = {
+                        if (it.length <= 500) topic = it
+                        else android.widget.Toast.makeText(context, R.string.wizard_topic_limit, android.widget.Toast.LENGTH_LONG).show()
+                    },
                     questionCount = questionCount,
                     onQuestionCountChange = { questionCount = it },
                     material = material,
-                    onMaterialChange = { material = it },
+                    onMaterialChange = {
+                        // Bound saved state and the chooser's text payload on Android.
+                        if (it.length <= 50000) material = it
+                        else android.widget.Toast.makeText(context, R.string.wizard_notes_limit, android.widget.Toast.LENGTH_LONG).show()
+                    },
                     showMaterial = showMaterial,
                     onShowMaterial = { showMaterial = true },
                     promptCopied = promptCopied,
@@ -248,7 +256,7 @@ fun AiDeckWizardSheet(
                         }
                         runCatching {
                             context.startActivity(
-                                Intent.createChooser(send, context.getString(R.string.wizard_share_chooser))
+                                Intent.createChooser(send, shareChooserTitle)
                             )
                         }
                         step = STEP_AI

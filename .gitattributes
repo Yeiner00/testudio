@@ -2,3 +2,5 @@
 gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+# Preserve the font licenses as distributed by the authors.
+app/src/main/assets/licenses/*-OFL.txt -text
