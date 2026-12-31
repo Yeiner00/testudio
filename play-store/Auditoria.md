@@ -1,4 +1,4 @@
-# Testudio 1.0 (2) · Revisión de publicación
+# Testudio 1.0 (3) · Revisión de publicación
 
 30 de diciembre de 2026 · io.github.yeiner00.testudio · Android 7.0 o posterior · API objetivo 36
 
@@ -6,9 +6,11 @@
 
 La versión 1.0 (1) se había construido desde una copia que precede al nuevo asistente. El APK instalado y el AAB antiguo carecían de sus accesos. La rama local release/google-play integra el flujo de creación de mazos de la PR 11 y la corrección de navegación 5652228 con la bienvenida, Acerca de, la política y la configuración de publicación. Las variantes de prueba y publicación comparten las pantallas y la optimización. Cambian el identificador, el nombre que se ve en el teléfono y la firma.
 
+La compilación 3 corrige la detección de mazos al regresar de otra app. La ventana del asistente recibe el foco mientras la biblioteca queda detrás. El pegado manual sigue disponible.
+
 ## Verificaciones locales
 
-- 62 pruebas automáticas superadas, sin errores ni omisiones. Incluyen navegación, creación con IA mediante respuesta simulada, pegado y revisión, importación, grupos, práctica, progreso y control de entradas no válidas.
+- 63 pruebas automáticas superadas, sin errores ni omisiones. Incluyen navegación, creación con IA mediante respuesta simulada, pegado y revisión, importación, grupos, práctica, progreso y control de entradas no válidas.
 - Android Lint terminó con cero errores y 20 advertencias. Detalle por categoría al final.
 - Se verificaron el AAB original y el de entrega con la clave local de subida. El contenido de la aplicación coincide con el original de Gradle. Bundletool validó la estructura del paquete.
 - El manifiesto de publicación desactiva la depuración y no pide permiso de Internet ni acceso general al almacenamiento. Se comprobaron las licencias de las fuentes y la alineación de las bibliotecas nativas para páginas de 16 KiB.
@@ -16,14 +18,14 @@ La versión 1.0 (1) se había construido desde una copia que precede al nuevo as
 
 ## Antes de distribuir
 
-1. Verifica que el enlace público de la política muestre el apartado «Crear con IA» y que los formularios de Play Console reflejen el uso del portapapeles, las copias y las acciones iniciadas por el usuario.
+1. Se verificó el aviso «Crear con IA» en la URL pública. Comprueba que los formularios de Play Console reflejen el uso del portapapeles, las copias y las acciones iniciadas por el usuario.
 2. Prueba el AAB en una pista interna. Comprueba el primer inicio con una instalación limpia, la ida y vuelta con la aplicación de IA que elijas y las funciones de estudio. Revisa el informe previo al lanzamiento y las pruebas que exija la cuenta.
 3. Conserva la clave de subida y su respaldo fuera del proyecto. Los datos del prototipo y la versión de prueba están en espacios independientes. Los mazos exportados no contienen el historial.
 
 ## Huellas SHA-256
 
-- Testudio-1.0-2.aab · c05f63ba5aa648e9b23e33109214de9b9acff550f623297e17d3ad702774c03a
-- Testudio-Prueba-1.0-2.apk · f4fd84f945d7dc5654ec363659f756b599a8e9272bc316fffb8bd9f70d17c02c
+- Testudio-1.0-3.aab · 9ea35b013569b16628d49abe8f9edf9c7ad8d74446b14e63f87173c8bf75bde3
+- Testudio-Prueba-1.0-3.apk · 23402303beb7c8f415c044e05c43467c9211d9aca429ffcccd5869dc26004896
 
 ## Avisos de Lint
 

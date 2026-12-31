@@ -1,6 +1,6 @@
 # Testudio · Primera publicación
 
-Usa Testudio-1.0-2.aab. El paquete de entrega anterior, versión 1.0 (1), carece del asistente. La carpeta capturas incluye imágenes de la compilación 2. Ejemplo-revision.json es un recurso de prueba local. Puedes pegar su contenido en el paso de respuesta o importarlo mediante el selector de archivos.
+Usa Testudio-1.0-3.aab. La compilación 3 corrige la detección automática de la respuesta al volver de una IA externa. Las primeras tres capturas corresponden a la interfaz de la compilación 2, que se conserva en la 3. Ejemplo-revision.json es un recurso de prueba local. Puedes pegar su contenido en el paso de respuesta o importarlo mediante el selector de archivos.
 
 ## 1. Identidad y distribución
 

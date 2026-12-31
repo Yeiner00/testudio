@@ -54,7 +54,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,7 +92,6 @@ import com.example.ui.theme.WarningAmberBg
 import com.example.ui.theme.WarningAmberBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -133,7 +131,6 @@ fun AiDeckWizardSheet(
     val context = LocalContext.current
     val shareChooserTitle = stringResource(R.string.wizard_share_chooser)
     val clipboard = LocalClipboard.current
-    val windowInfo = LocalWindowInfo.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberFullHeightSheetState()
 
@@ -175,24 +172,6 @@ fun AiDeckWizardSheet(
 
     fun currentPrompt() = DeckAuthoringGuide.buildPrompt(topic, questionCount, material)
 
-    // On the AI step, each time the user comes back to the app, look for the deck they copied.
-    // Clipboard reads are only allowed while the window has focus.
-    LaunchedEffect(step) {
-        if (step != STEP_AI || pasteOnly) return@LaunchedEffect
-        snapshotFlow { windowInfo.isWindowFocused }
-            .filter { it }
-            .collect {
-                val text = runCatching { readClipboardText() }.getOrNull()
-                if (text != null && text != consumedClip && looksLikeDeckJson(text)) {
-                    consumedClip = text
-                    answer = text
-                    answerFromClipboard = true
-                    onClearError()
-                    step = STEP_REVIEW
-                }
-            }
-    }
-
     val pasted by produceState<PastedDeck>(PastedDeck.Reading, answer) {
         value = PastedDeck.Reading
         value = withContext(Dispatchers.Default) {
@@ -209,6 +188,23 @@ fun AiDeckWizardSheet(
         containerColor = SurfaceWhite,
         contentColor = InkPrimary
     ) {
+        // ModalBottomSheet owns a separate Android window. The activity underneath
+        // stays unfocused even after returning from the external AI app.
+        if (step == STEP_AI && !pasteOnly && LocalWindowInfo.current.isWindowFocused) {
+            LaunchedEffect(Unit) {
+                // Let the system finish switching focus and any prompt copy complete.
+                androidx.compose.runtime.withFrameNanos { }
+                val text = runCatching { readClipboardText() }.getOrNull()
+                if (text != null && text != consumedClip && looksLikeDeckJson(text)) {
+                    consumedClip = text
+                    answer = text
+                    answerFromClipboard = true
+                    onClearError()
+                    step = STEP_REVIEW
+                }
+            }
+        }
+
         // Back goes one step back and keeps what was written; on the first step it closes the sheet.
         BackHandler(enabled = step > firstStep) {
             onClearError()

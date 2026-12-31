@@ -1,6 +1,10 @@
 package com.example
-import androidx.compose.ui.test.onNodeWithText
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.view.View
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -17,6 +21,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * Walks the AI deck wizard in the real app: topic -> copy the prompt -> paste the AI answer
@@ -70,6 +77,46 @@ class AiDeckWizardSmokeTest {
             composeRule.onAllNodesWithTag("wizard_summary_card").fetchSemanticsNodes().isEmpty()
         }
         waitForText(IMPORTED_TITLE)
+    }
+
+    // Change window focus at the root so hasWindowFocus() and the Compose callback agree.
+    private fun View.setTestWindowFocus(focused: Boolean) {
+        val root = ReflectionHelpers.callInstanceMethod<Any>(this, "getViewRootImpl")
+        Shadow.extract<ShadowViewRootImpl>(root).callWindowFocusChanged(focused)
+    }
+
+    @Test
+    fun sheetFocusDetectsANewDeckOnlyOnceWithoutImporting() {
+        waitForTag("import_json_fab")
+        composeRule.onNodeWithTag("import_json_fab").performClick()
+        waitForTag("open_ai_wizard_button")
+        composeRule.onNodeWithTag("open_ai_wizard_button").performClick()
+        waitForTag("wizard_topic_input")
+        composeRule.onNodeWithTag("wizard_topic_input").performTextInput("Química")
+        composeRule.onNodeWithTag("wizard_copy_button").performScrollTo().performClick()
+        waitForTag("wizard_answer_input")
+
+        // Returning from another app focuses the modal window, not the activity behind it.
+        val sheet = composeRule.runOnIdle {
+            val activity = composeRule.activity
+            activity.window.decorView.setTestWindowFocus(false)
+            WindowInspector.getGlobalWindowViews().last { it !== activity.window.decorView }
+                .also { it.setTestWindowFocus(false) }
+        }
+        composeRule.runOnIdle {
+            val manager = checkNotNull(composeRule.activity.getSystemService(ClipboardManager::class.java))
+            val json = JsonDeckImporter.SAMPLE_TEMPLATE_JSON.replace("Biología Celular", IMPORTED_TITLE)
+            manager.setPrimaryClip(ClipData.newPlainText("Respuesta", json))
+        }
+        composeRule.onNodeWithTag("wizard_summary_card").assertDoesNotExist()
+        composeRule.runOnIdle { sheet.setTestWindowFocus(true) }
+        waitForTag("wizard_summary_card")
+        waitForText(IMPORTED_TITLE)
+        composeRule.onNodeWithTag("wizard_paste_again_button").performScrollTo().performClick()
+        waitForTag("wizard_answer_input")
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithTag("wizard_summary_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("wizard_review_button").assertIsNotEnabled()
     }
 
     @Test
