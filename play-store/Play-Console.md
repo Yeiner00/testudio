@@ -17,7 +17,7 @@ Respuestas sugeridas para esta versión según el código y el manifiesto. Compr
 
 | Apartado | Respuesta sugerida |
 | --- | --- |
-| Política de privacidad | https://yeiner00.github.io/testudio-privacidad/ |
+| Política de privacidad | https://yeiner00.github.io/testudio/privacidad.html |
 | Anuncios | No contiene anuncios. |
 | Acceso de revisión | Testudio no requiere inicio de sesión. Toca «Ir a mis mazos» y abre un ejemplo, o pulsa + y «Crear mazo con IA». El asistente copia o comparte instrucciones con una app externa que el usuario elige. Se puede probar la revisión pegando un JSON sin cuenta externa. |
 | Seguridad de los datos | Sin permiso de Internet, anuncios, SDK de IA ni analítica. El usuario decide cuándo copiar o compartir tema y apuntes con otra aplicación mediante el selector de Android. El asistente lee el portapapeles en el paso de respuesta al recuperar el foco. Revisa en el formulario vigente los envíos iniciados por el usuario, las exportaciones y el soporte por correo. |

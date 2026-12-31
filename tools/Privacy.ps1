@@ -33,4 +33,4 @@ small{color:var(--copy)}a{overflow-wrap:anywhere;text-underline-offset:.2em}
 $($sections -join [Environment]::NewLine)
 </main></body>
 </html>
-"@ | Set-Content -LiteralPath "$root/docs/index.html" -Encoding utf8
+"@ | Set-Content -LiteralPath "$root/docs/privacidad.html" -Encoding utf8

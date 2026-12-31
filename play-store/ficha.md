@@ -53,7 +53,7 @@ Crea mazos con ayuda de tu app de IA, revisa las preguntas antes de importarlas,
 - Idioma · Español (Latinoamérica)
 - Sitio web · https://yeiner00.github.io/testudio/
 - Correo de asistencia · yeiner00@gmail.com
-- Política de privacidad · https://yeiner00.github.io/testudio-privacidad/
+- Política de privacidad · https://yeiner00.github.io/testudio/privacidad.html
 - Icono · icono-512.png
 - Gráfico de funciones · banner-1024x500.png
 - Capturas de teléfono · carpeta capturas
