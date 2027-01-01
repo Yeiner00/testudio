@@ -5,6 +5,13 @@
 <h1 align="center">Testudio · Tests y repaso</h1>
 
 <p align="center">
+  <a href="https://github.com/Yeiner00/testudio/actions/workflows/build-apk.yml"><img alt="Estado de la compilación y las pruebas de Android" src="https://github.com/Yeiner00/testudio/actions/workflows/build-apk.yml/badge.svg?branch=main"></a>
+  <img alt="Android 7.0 o posterior" src="https://img.shields.io/badge/Android-7.0%2B-256C46?logo=android&amp;logoColor=white">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-6942B6?logo=kotlin&amp;logoColor=white">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-2359A8?logo=jetpackcompose&amp;logoColor=white">
+</p>
+
+<p align="center">
   Crea tests con tus apuntes, entiende tus errores y repasa las preguntas que más te cuestan.
 </p>
 
@@ -14,7 +21,7 @@
   <a href="https://yeiner00.github.io/testudio/privacidad.html">Privacidad</a>
 </p>
 
-<p align="center">Android 7.0 o posterior · En español · Sin cuenta · Sin anuncios</p>
+<p align="center">En español · Sin cuenta · Sin anuncios · <a href="CHANGELOG.md">Novedades</a></p>
 
 <p align="center">
   <img src="play-store/capturas/01-biblioteca.png" width="30%" alt="Biblioteca de mazos de estudio">
@@ -65,4 +72,4 @@ En Windows, usa `.\gradlew.bat` en lugar de `./gradlew`. El APK se genera en `ap
 
 ## Informar de un problema
 
-[Abre una incidencia en GitHub](https://github.com/Yeiner00/testudio/issues/new) e incluye la versión de Testudio, el modelo de teléfono, la versión de Android y los pasos para reproducir el problema. Si el fallo ocurre al importar un mazo, adjunta un ejemplo pequeño sin datos personales.
+[Informa de un error o sugiere una mejora](https://github.com/Yeiner00/testudio/issues/new/choose). Si el problema afecta a la seguridad o a datos privados, usa el [canal de seguridad](SECURITY.md).

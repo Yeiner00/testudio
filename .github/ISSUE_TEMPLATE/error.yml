@@ -1,0 +1,26 @@
+name: Informar de un error
+description: Algo falla en Testudio o en la web.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta incidencia será pública. Omite datos personales y usa ejemplos ficticios.
+        Para problemas de seguridad, sigue la [guía de seguridad](https://github.com/Yeiner00/testudio/blob/main/SECURITY.md).
+  - type: textarea
+    attributes:
+      label: ¿Cómo podemos reproducir el error?
+      placeholder: |
+        1. Abro la biblioteca.
+        2. Elijo un mazo.
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: ¿Qué ocurrió y qué esperabas que pasara?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Dispositivo y versiones
+      description: Indica el modelo, Android y la versión de Testudio. Si falla la web, indica el navegador y la página.

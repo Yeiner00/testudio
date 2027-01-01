@@ -1,0 +1,13 @@
+name: Sugerir una mejora
+description: Cuéntanos qué te ayudaría a estudiar con Testudio.
+body:
+  - type: textarea
+    attributes:
+      label: ¿Qué quieres hacer y qué dificultad encuentras?
+      placeholder: Al terminar un test, me gustaría…
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: ¿Cómo te gustaría que funcionara?
+      description: Si tienes una idea, describe un ejemplo sin incluir datos personales.
