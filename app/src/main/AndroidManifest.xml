@@ -11,14 +11,14 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.NoctisQuiz">
+        android:theme="@style/Theme.Testudio">
         <!-- singleTask: opened from the installer and then from its icon, the default mode stacks a
              second copy of the app, and going back just shows the library again. -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.example.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.NoctisQuiz">
+            android:theme="@style/Theme.Testudio">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

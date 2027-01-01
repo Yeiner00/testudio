@@ -43,7 +43,11 @@ Un **mazo** es una colección de preguntas, respuestas y explicaciones. Puedes c
 
 ### Importar un archivo JSON
 
-Prueba con el [mazo de ejemplo sobre el sistema solar](play-store/Ejemplo-revision.json). Abre el archivo en GitHub, copia el contenido y toca **+** en la biblioteca para pegarlo. También puedes importar varios archivos a la vez.
+Prueba **El sistema solar**, un mazo de 20 preguntas con explicaciones. Sus cuatro unidades cubren el Sol, los movimientos de la Tierra, los planetas y los cuerpos menores. Incluye los cuatro tipos de ejercicio.
+
+[Descargar el mazo JSON](https://github.com/Yeiner00/testudio/raw/refs/heads/main/play-store/sistema-solar.json) · [Ver el contenido](play-store/sistema-solar.json)
+
+En la biblioteca, toca **+ → Tengo un archivo** y selecciona el JSON. También puedes copiar el contenido y elegir **Pegar o escribir JSON**. Puedes usar este ejemplo para practicar en Testudio.
 
 Cada mazo admite hasta 2.000 preguntas y 2 MiB, con un máximo de 16 MiB por lote. Al exportar un mazo puedes compartir las preguntas, respuestas y explicaciones sin incluir tu historial de práctica.
 
@@ -55,7 +59,7 @@ La opción **Crear mazo con IA** prepara instrucciones para una aplicación exte
 
 ## Compilar y ejecutar las pruebas
 
-Estas instrucciones están dirigidas a quienes tienen autorización para trabajar con el código. Consulta la [licencia](LICENSE).
+La [guía de desarrollo](DESARROLLO.md) explica la arquitectura, el almacenamiento, el repaso espaciado y el formato de los mazos. Para trabajar con el código, consulta la [licencia](LICENSE).
 
 La app está escrita en Kotlin con Jetpack Compose y Room. Usa JDK 21 y el SDK de Android 37.2. Clona el repositorio y abre la carpeta `testudio` en Android Studio para sincronizar Gradle.
 

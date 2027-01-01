@@ -200,7 +200,7 @@ Una paleta casi monocroma de carbón y tinta, con un azul cobalto para la selecc
 
 **La Regla de la Tinta de Corrección.** Verde y rojo solo aparecen después de evaluar una respuesta, o como estado de una pregunta. Nunca como acento de interfaz.
 
-**La Regla del Rol.** Las pantallas leen colores por rol (`InkPrimary`, `SurfaceWhite`, `CobaltAccent`…). Esos tokens de `ui/theme/Color.kt` se resuelven a través de `MaterialTheme.colorScheme` y `LocalNoctisColors`. La paleta cruda (`NoctisPalette`) es interna del tema; un hex nuevo en una pantalla es un error.
+**La Regla del Rol.** Las pantallas leen colores por rol (`InkPrimary`, `SurfaceWhite`, `CobaltAccent`…). Esos tokens de `ui/theme/Color.kt` se resuelven a través de `MaterialTheme.colorScheme` y `LocalTestudioColors`. La paleta cruda (`TestudioPalette`) es interna del tema; un hex nuevo en una pantalla es un error.
 
 ## Typography
 
@@ -277,7 +277,7 @@ Esquinas redondeadas suaves y consistentes: 10dp en controles pequeños y filtro
 ## Do's and Don'ts
 
 ### Do:
-- **Do** leer cada color de un token semántico de `ui/theme/Color.kt`. Para un rol nuevo, añádelo al esquema o a `NoctisExtendedColors`, no a la pantalla.
+- **Do** leer cada color de un token semántico de `ui/theme/Color.kt`. Para un rol nuevo, añádelo al esquema o a `TestudioExtendedColors`, no a la pantalla.
 - **Do** usar `heightIn(min = 48–52dp)` en cualquier control con texto.
 - **Do** dar a cada control con estado su rol y su estado de accesibilidad (`selected`, `toggleableState`, `stateDescription`).
 - **Do** mover el texto visible a `strings.xml`, con plurales (`questions_count`) cuando hay un número.

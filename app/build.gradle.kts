@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "io.github.yeiner00.testudio"
   compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {

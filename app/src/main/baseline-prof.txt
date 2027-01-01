@@ -2,5 +2,7 @@
 # AndroidX/Compose libraries ship their own profiles, which AGP merges with this one.
 # The app is small, so compiling everything is cheap and avoids interpreted/JIT frames
 # on startup, navigation and list scrolling.
-HSPLcom/example/**->**(**)**
-Lcom/example/**;
+HSPLio/github/yeiner00/testudio/**->**(**)**
+Lio/github/yeiner00/testudio/**;
+Lcom/example/MainActivity;
+HSPLcom/example/MainActivity;->**(**)**

@@ -1,0 +1,323 @@
+{
+  "title": "El sistema solar",
+  "description": "Aprende cómo está organizado el sistema solar, qué caracteriza a sus cuerpos celestes y cómo se explican los principales fenómenos astronómicos.",
+  "group": "Astronomía",
+  "units": [
+    {
+      "name": "Fundamentos del sistema solar",
+      "intro": [
+        "El Sol es la estrella central del sistema solar y produce su propia luz.",
+        "La gravedad mantiene a los planetas en órbita alrededor del Sol.",
+        "Los planetas reflejan parte de la luz que reciben del Sol."
+      ]
+    },
+    {
+      "name": "Movimientos de la Tierra",
+      "intro": [
+        "La rotación terrestre produce la sucesión del día y la noche.",
+        "La traslación de la Tierra alrededor del Sol determina la duración del año.",
+        "La inclinación del eje terrestre y la traslación originan las estaciones."
+      ]
+    },
+    {
+      "name": "Los ocho planetas",
+      "intro": [
+        "Mercurio, Venus, la Tierra y Marte son los cuatro planetas rocosos.",
+        "Júpiter y Saturno son gigantes gaseosos, mientras que Urano y Neptuno son gigantes helados.",
+        "Los planetas rocosos están más cerca del Sol que los planetas gigantes."
+      ]
+    },
+    {
+      "name": "Otros cuerpos celestes",
+      "intro": [
+        "Los satélites naturales orbitan alrededor de otros cuerpos, como los planetas.",
+        "Los asteroides son principalmente rocosos o metálicos y los cometas contienen hielos y polvo.",
+        "Los cometas pueden desarrollar una cola cuando se acercan al Sol."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "type": "single_choice",
+      "unit": "Fundamentos del sistema solar",
+      "level": 1,
+      "prompt": "¿Qué tipo de cuerpo celeste es el Sol?",
+      "options": [
+        "Un planeta gaseoso",
+        "Una estrella activa",
+        "Un planeta rocoso",
+        "Un satélite natural"
+      ],
+      "correctIndex": 1,
+      "explanation": "El Sol es una estrella que genera energía mediante fusión nuclear. Aunque contiene abundante gas, su capacidad de producir energía lo diferencia de un planeta gaseoso."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Fundamentos del sistema solar",
+      "level": 1,
+      "prompt": "¿Qué fuerza mantiene a los planetas en sus órbitas alrededor del Sol?",
+      "options": [
+        "La fuerza magnética",
+        "La fuerza eléctrica",
+        "La fuerza de gravedad",
+        "La fuerza de fricción"
+      ],
+      "correctIndex": 2,
+      "explanation": "La gravedad atrae a los cuerpos que poseen masa y curva la trayectoria de los planetas. El magnetismo solar influye en partículas cargadas, pero no mantiene las órbitas planetarias."
+    },
+    {
+      "type": "true_false",
+      "unit": "Fundamentos del sistema solar",
+      "level": 2,
+      "prompt": "Los planetas brillan en el cielo porque producen luz visible de la misma manera que el Sol.",
+      "correctAnswer": false,
+      "explanation": "Los planetas se ven principalmente porque reflejan la luz solar. El Sol genera su propia energía mediante reacciones nucleares, un proceso que no ocurre en los planetas."
+    },
+    {
+      "type": "multiple_choice",
+      "unit": "Fundamentos del sistema solar",
+      "level": 2,
+      "prompt": "¿Qué características distinguen al Sol de los ocho planetas del sistema solar?",
+      "options": [
+        "Genera energía por fusión nuclear",
+        "Ejerce atracción sobre otros cuerpos",
+        "Concentra la mayor parte de la masa",
+        "Realiza un giro sobre su propio eje"
+      ],
+      "correctIndices": [
+        0,
+        2
+      ],
+      "explanation": "El Sol produce energía por fusión y reúne la mayor parte de la masa del sistema solar. La rotación y la atracción gravitatoria también son características de los planetas."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Fundamentos del sistema solar",
+      "level": 3,
+      "prompt": "Una simulación elimina la atracción del Sol sobre un planeta y descarta otras fuerzas. ¿Cómo continuará moviéndose?",
+      "options": [
+        "Seguirá una trayectoria circular",
+        "Avanzará en línea recta tangente",
+        "Seguirá una trayectoria espiral",
+        "Avanzará directamente hacia el Sol"
+      ],
+      "correctIndex": 1,
+      "explanation": "Sin una fuerza que cambie su dirección, el planeta conservará su velocidad y avanzará en línea recta. Mantener una trayectoria circular requiere una aceleración hacia el centro."
+    },
+    {
+      "type": "matching",
+      "unit": "Movimientos de la Tierra",
+      "level": 1,
+      "prompt": "Relaciona cada movimiento de la Tierra con su descripción.",
+      "pairs": [
+        {
+          "left": "Rotación",
+          "right": "Giro sobre su eje"
+        },
+        {
+          "left": "Traslación",
+          "right": "Recorrido alrededor del Sol"
+        }
+      ],
+      "explanation": "La rotación da lugar al día y la noche. Una vuelta completa alrededor del Sol dura un año."
+    },
+    {
+      "type": "true_false",
+      "unit": "Movimientos de la Tierra",
+      "level": 1,
+      "prompt": "Un año terrestre corresponde aproximadamente al tiempo que tarda la Tierra en completar una vuelta alrededor del Sol.",
+      "correctAnswer": true,
+      "explanation": "La Tierra completa su recorrido orbital en aproximadamente 365 días y un cuarto. El giro sobre su propio eje tiene una duración cercana a un día."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Movimientos de la Tierra",
+      "level": 2,
+      "prompt": "¿Qué combinación de factores explica las estaciones del año en la Tierra?",
+      "options": [
+        "La inclinación axial y la traslación",
+        "La distancia solar y la rotación diaria",
+        "La atracción lunar y la órbita terrestre",
+        "La actividad solar y la rotación diaria"
+      ],
+      "correctIndex": 0,
+      "explanation": "La inclinación del eje modifica el ángulo y la duración de la iluminación solar durante la órbita. La distancia al Sol no explica que los hemisferios tengan estaciones opuestas."
+    },
+    {
+      "type": "multiple_choice",
+      "unit": "Movimientos de la Tierra",
+      "level": 2,
+      "prompt": "¿Qué fenómenos se explican principalmente por la rotación de la Tierra?",
+      "options": [
+        "La sucesión del día y de la noche",
+        "La variación anual de las estaciones",
+        "El recorrido diario aparente del Sol",
+        "La duración del año en nuestro planeta",
+        "El movimiento diario aparente de las estrellas"
+      ],
+      "correctIndices": [
+        0,
+        2,
+        4
+      ],
+      "explanation": "El giro terrestre cambia nuestra orientación respecto al Sol y las estrellas durante el día. Las estaciones dependen de la inclinación axial y la traslación, que también determina el año."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Movimientos de la Tierra",
+      "level": 3,
+      "prompt": "En diciembre, Argentina disfruta del verano mientras España atraviesa el invierno. ¿Qué explica esta diferencia?",
+      "options": [
+        "Los hemisferios giran a distinta velocidad",
+        "Los hemisferios cambian su distancia al Sol",
+        "Los hemisferios reciben luz con distinto ángulo",
+        "Los hemisferios completan órbitas diferentes"
+      ],
+      "correctIndex": 2,
+      "explanation": "En diciembre, el hemisferio sur está inclinado hacia el Sol y recibe luz más directa. Ambos hemisferios comparten prácticamente la misma distancia al Sol, por lo que esa diferencia no explica las estaciones."
+    },
+    {
+      "type": "matching",
+      "unit": "Los ocho planetas",
+      "level": 1,
+      "prompt": "Asocia cada planeta con su grupo.",
+      "pairs": [
+        {
+          "left": "Mercurio",
+          "right": "Planeta rocoso"
+        },
+        {
+          "left": "Saturno",
+          "right": "Gigante gaseoso"
+        },
+        {
+          "left": "Neptuno",
+          "right": "Gigante helado"
+        }
+      ],
+      "explanation": "Mercurio tiene una superficie sólida. En Saturno predominan el hidrógeno y el helio. Neptuno contiene una mayor proporción de agua, amoníaco y metano."
+    },
+    {
+      "type": "multiple_choice",
+      "unit": "Los ocho planetas",
+      "level": 1,
+      "prompt": "¿Cuáles de los siguientes planetas se clasifican como gigantes gaseosos?",
+      "options": [
+        "El planeta Júpiter",
+        "El planeta Neptuno",
+        "El planeta Saturno",
+        "El planeta Urano"
+      ],
+      "correctIndices": [
+        0,
+        2
+      ],
+      "explanation": "Júpiter y Saturno están compuestos principalmente por hidrógeno y helio. Urano y Neptuno poseen una mayor proporción de sustancias como agua, amoníaco y metano, y se clasifican como gigantes helados."
+    },
+    {
+      "type": "true_false",
+      "unit": "Los ocho planetas",
+      "level": 2,
+      "prompt": "Los cuatro planetas rocosos tienen órbitas más cercanas al Sol que cualquiera de los cuatro planetas gigantes.",
+      "correctAnswer": true,
+      "explanation": "Mercurio, Venus, la Tierra y Marte ocupan las cuatro primeras posiciones desde el Sol. Júpiter es el primero de los gigantes y se encuentra más allá de la órbita de Marte."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Los ocho planetas",
+      "level": 2,
+      "prompt": "¿Qué diferencia de composición permite distinguir a los gigantes helados de los gaseosos?",
+      "options": [
+        "Una mayor proporción de hidrógeno y helio",
+        "Una mayor proporción de agua y amoníaco",
+        "Una mayor proporción de hierro y níquel",
+        "Una mayor proporción de silicatos y metales"
+      ],
+      "correctIndex": 1,
+      "explanation": "Urano y Neptuno contienen una proporción mayor de sustancias como agua, amoníaco y metano. El predominio de hidrógeno y helio caracteriza especialmente a Júpiter y Saturno."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Los ocho planetas",
+      "level": 3,
+      "prompt": "Una misión necesita aterrizar sobre una superficie rocosa y explorar el planeta inmediatamente posterior a la Tierra en distancia al Sol. ¿Qué destino debe elegir?",
+      "options": [
+        "El planeta Marte",
+        "El planeta Venus",
+        "El planeta Júpiter",
+        "El planeta Mercurio"
+      ],
+      "correctIndex": 0,
+      "explanation": "Marte es el cuarto planeta desde el Sol y tiene una superficie rocosa. Venus también presenta terreno sólido, pero su órbita se encuentra entre las de Mercurio y la Tierra."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Otros cuerpos celestes",
+      "level": 1,
+      "prompt": "¿Cómo se clasifica la Luna por su relación orbital con la Tierra?",
+      "options": [
+        "Como planeta enano",
+        "Como asteroide rocoso",
+        "Como satélite natural",
+        "Como cometa periódico"
+      ],
+      "correctIndex": 2,
+      "explanation": "La Luna es un cuerpo natural que orbita la Tierra, lo que la convierte en su satélite. Un planeta enano orbita directamente el Sol y no es un satélite de otro cuerpo."
+    },
+    {
+      "type": "true_false",
+      "unit": "Otros cuerpos celestes",
+      "level": 1,
+      "prompt": "Los asteroides están compuestos principalmente por hielos y polvo, mientras que los cometas son esencialmente metálicos.",
+      "correctAnswer": false,
+      "explanation": "Los asteroides suelen ser rocosos, metálicos o una combinación de ambos. Los cometas contienen hielos y polvo, una composición que permite que desarrollen actividad al acercarse al Sol."
+    },
+    {
+      "type": "multiple_choice",
+      "unit": "Otros cuerpos celestes",
+      "level": 2,
+      "prompt": "¿Qué procesos intervienen en la formación de la cola de un cometa al acercarse al Sol?",
+      "options": [
+        "El calentamiento de los hielos del núcleo",
+        "La sublimación de materiales congelados",
+        "La fusión nuclear en el interior del cuerpo",
+        "La liberación de partículas de polvo",
+        "La solidificación de los gases del núcleo"
+      ],
+      "correctIndices": [
+        0,
+        1,
+        3
+      ],
+      "explanation": "El calor solar transforma parte del hielo en gas y libera polvo. La radiación y el viento solar contribuyen a formar las colas. La fusión nuclear ocurre en estrellas y no explica la actividad cometaria."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Otros cuerpos celestes",
+      "level": 3,
+      "prompt": "Un telescopio detecta un cuerpo que orbita el Sol y desarrolla una nube de gas y una cola de polvo cuando se aproxima a él. ¿Cuál es la clasificación más probable?",
+      "options": [
+        "Un asteroide metálico",
+        "Un satélite natural",
+        "Un planeta enano rocoso",
+        "Un cometa en actividad"
+      ],
+      "correctIndex": 3,
+      "explanation": "La liberación de gas y polvo por calentamiento solar es característica de un cometa activo. Un asteroide metálico carece normalmente de los hielos necesarios para producir esa actividad."
+    },
+    {
+      "type": "single_choice",
+      "unit": "Otros cuerpos celestes",
+      "level": 3,
+      "prompt": "Una sonda descubre un cuerpo rocoso que orbita Júpiter y brilla al recibir luz solar. ¿Cómo debe interpretarse este hallazgo?",
+      "options": [
+        "Un planeta rocoso que refleja luz solar",
+        "Un satélite natural que refleja luz solar",
+        "Un asteroide que genera luminosidad propia",
+        "Un cometa que produce luminosidad propia"
+      ],
+      "correctIndex": 1,
+      "explanation": "Al orbitar Júpiter, el cuerpo se clasifica como satélite natural y resulta visible por la luz que refleja. Su composición rocosa no basta para considerarlo un planeta, pues también importa qué cuerpo orbita."
+    }
+  ]
+}
