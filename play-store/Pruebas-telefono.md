@@ -17,25 +17,16 @@ El paquete io.github.yeiner00.testudio.prueba se actualizó sobre la instalació
 - El asistente muestra el paso 1 de 3, el tema, las cantidades 20, 40, 60 y 80, la opción de agregar apuntes, el aviso de privacidad y las dos acciones para enviar o copiar.
 - Las tres primeras capturas proceden de la versión actualizada en el teléfono.
 
-## Prueba real del creador con ChatGPT
+## Importación desde el portapapeles
 
-Se usó un chat nuevo y una sola solicitud de ejemplo, sin adjuntar documentos ni apuntes personales. En la compilación 2 se eligió «Enviar a la IA» con el tema Sistema solar. El selector de Android abrió ChatGPT con 3.929 caracteres de instrucciones, el tema correcto y un total de 20 preguntas. Al copiar el código completo y volver, el asistente se quedó en el paso 2. Pulsar «Pegar» y «Revisar mazo» sí funcionó.
+En la compilación 2, al volver desde otra aplicación había que pegar la respuesta manualmente. La compilación 3 corrigió la detección automática al recuperar el foco. Se probaron ambas versiones con el mismo mazo sobre el sistema solar.
 
-La compilación 3 observa la ventana de la hoja del asistente, que recibe el foco al volver. Se instaló como actualización con la misma firma de prueba y se verificó que su SHA-256 coincide con el APK entregado. Se reutilizó el chat anterior para comparar las dos compilaciones con exactamente la misma respuesta.
+Resultados de la compilación 3 en el Redmi con una aplicación externa y un único mazo de prueba.
 
-| Operación en la compilación 3 | Resultado en el Redmi |
-| --- | --- |
-| Abrir +, elegir «Crear mazo con IA», escribir el tema y pulsar «Solo copiar» | Avanzó al paso de respuesta sin confundir las instrucciones con un mazo. |
-| Volver al chat de prueba, pulsar «Copiar código» y regresar a Testudio | Mostró «Tomado del portapapeles» y el paso 3 sin pulsar «Pegar». El mazo aún no se había importado. |
-| Pulsar «Pegar otra respuesta» | Volvió al campo vacío. No se volvió a cargar el texto que ya se había revisado. |
-| Escribir un texto incompleto y revisarlo | Se bloqueó la importación y apareció el botón para pedir una corrección. No se envió una segunda consulta. |
-| Pegar de nuevo el JSON y revisarlo | Coincidieron los 13.651 caracteres con la primera respuesta. El resumen contó 20 preguntas, 4 unidades y 4 introducciones. |
-| Confirmar «Importar mazo» | El total pasó de dos a tres mazos. «El sistema solar» apareció en el grupo Astronomía. |
-| Abrir el mazo y responder | Se vio la introducción de la primera unidad, la aplicación calificó «Una estrella activa» como correcta, mostró la explicación y avanzó a la segunda pregunta. Se salió antes de completar el test. |
-| Cerrar la app por completo y abrirla de nuevo | Se conservaron el mazo de 20 preguntas, su grupo y los dos ejemplos originales de cuatro preguntas, ambos sin realizar. |
-
-## Alcance
-
-Se comprobó una respuesta real de ChatGPT en el Redmi. El JSON incluye 12 preguntas de opción única, 4 de selección múltiple y 4 de verdadero o falso. Las cuatro unidades tienen cinco preguntas cada una. Se revisó la estructura, la presencia de explicaciones y los índices de respuesta. La verificación del formato no certifica la exactitud de todas las explicaciones. No se probaron otros proveedores de IA, una sesión completa de este mazo ni la distribución a través de Play.
+- Al volver a Testudio, se abrió la revisión sin importar el mazo hasta recibir confirmación.
+- Al elegir «Pegar otra respuesta», el campo quedó vacío y no volvió a cargar la respuesta anterior.
+- El asistente rechazó un JSON incompleto y permitió corregirlo.
+- El mazo importado conservó las 20 preguntas, las cuatro unidades y sus introducciones. Se respondió la primera pregunta y se comprobó el avance a la segunda.
+- Tras cerrar y abrir Testudio, se conservaron el mazo, su grupo y los dos ejemplos originales.
 
 El rechazo del texto incompleto funciona. El mensaje muestra una orientación en español y un detalle técnico del lector de JSON en inglés. Conviene evaluar si ese detalle debe aparecer solo al copiar el error.

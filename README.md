@@ -40,15 +40,11 @@ Prueba con el [mazo de ejemplo sobre el sistema solar](play-store/Ejemplo-revisi
 
 Cada mazo admite hasta 2.000 preguntas y 2 MiB, con un máximo de 16 MiB por lote. Al exportar un mazo puedes compartir las preguntas, respuestas y explicaciones sin incluir tu historial de práctica.
 
-### Crear un mazo con ayuda de IA
-
-En **+ → Crear mazo con IA**, indica el tema, el número de preguntas y, si quieres, añade tus apuntes. Testudio prepara las instrucciones para que las compartas con la aplicación de IA que elijas. Copia su respuesta, vuelve a Testudio y revisa las preguntas antes de guardar el mazo.
-
 ## Privacidad y uso sin conexión
 
 Puedes estudiar sin conexión. Tus mazos y tu progreso se guardan en el dispositivo. Según tus ajustes, Android puede incluirlos en copias de seguridad o transferirlos a otro teléfono.
 
-La IA es opcional y funciona fuera de Testudio. El servicio que elijas puede requerir conexión o una cuenta. Evita compartir información privada y comprueba las respuestas generadas.
+La opción **Crear mazo con IA** prepara instrucciones para una aplicación externa que tú eliges. Evita compartir datos privados y revisa las respuestas antes de importar el mazo.
 
 ## Compilar y ejecutar las pruebas
 
