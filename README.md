@@ -55,6 +55,8 @@ La opción **Crear mazo con IA** prepara instrucciones para una aplicación exte
 
 ## Compilar y ejecutar las pruebas
 
+Estas instrucciones están dirigidas a quienes tienen autorización para trabajar con el código. Consulta la [licencia](LICENSE).
+
 La app está escrita en Kotlin con Jetpack Compose y Room. Usa JDK 21 y el SDK de Android 37.2. Clona el repositorio y abre la carpeta `testudio` en Android Studio para sincronizar Gradle.
 
 ```sh
@@ -73,3 +75,11 @@ En Windows, usa `.\gradlew.bat` en lugar de `./gradlew`. El APK se genera en `ap
 ## Informar de un problema
 
 [Informa de un error o sugiere una mejora](https://github.com/Yeiner00/testudio/issues/new/choose). Si el problema afecta a la seguridad o a datos privados, usa el [canal de seguridad](SECURITY.md).
+
+## Licencia
+
+**© 2026 Yeiner Castro. Todos los derechos reservados.**
+
+Puedes consultar el código de Testudio para aprender cómo funciona. Para modificarlo, redistribuirlo o usarlo comercialmente, [solicita autorización por escrito](mailto:yeiner00@gmail.com). Se respetan los permisos previstos por la ley y las condiciones de GitHub.
+
+Los componentes de terceros conservan sus propias licencias. Consulta el [aviso completo](LICENSE).
